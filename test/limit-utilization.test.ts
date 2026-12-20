@@ -122,12 +122,13 @@ test('hooks swallow malformed summaries, read a bounded tail, and honor handoff 
 });
 
 test('stable bundle versions compare numerically and never downgrade or overwrite unreadable versions', () => {
-  assert.equal(bundledVersion(readFileSync(cli, 'utf8')), '0.3.0');
+  const current = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).version;
+  assert.equal(bundledVersion(readFileSync(cli, 'utf8')), current);
   assert.ok(newerVersion('0.10.0', '0.9.0'));
   assert.ok(newerVersion('1.0.0', '1.0.0-rc.2'));
   assert.ok(newerVersion('1.0.0-rc.10', '1.0.0-rc.2'));
   assert.equal(newerVersion('1.0.0-rc.2', '1.0.0'), false);
-  for (const installed of ['0.2.9', '0.3.0', '0.4.0', 'bad', null]) {
+  for (const installed of ['0.0.1', current, '99.0.0', 'bad', null]) {
     const f = fixture();
     const stable = path.join(f.home, 'bin', 'scopeburn.js');
     mkdirSync(path.dirname(stable));
@@ -135,12 +136,12 @@ test('stable bundle versions compare numerically and never downgrade or overwrit
     writeFileSync(stable, original);
     writeFileSync(path.join(f.settings, 'settings.json'), JSON.stringify({ hooks: { UserPromptSubmit: [{ hooks: [{ command: `node "${stable}" hook live` }] }] } }));
     f.run(['config']);
-    assert.equal(readFileSync(stable, 'utf8'), installed === '0.2.9' ? readFileSync(cli, 'utf8') : original);
+    assert.equal(readFileSync(stable, 'utf8'), installed === '0.0.1' ? readFileSync(cli, 'utf8') : original);
   }
   // Reproduce an old prompt-hook bundle running after a newer fixed copy was installed.
   const f = fixture(), stable = path.join(f.home, 'bin', 'scopeburn.js');
   mkdirSync(path.dirname(stable));
-  writeFileSync(stable, readFileSync(cli, 'utf8').replace('version: "0.3.0"', 'version: "0.4.0"'));
+  writeFileSync(stable, readFileSync(cli, 'utf8').replace(`version: "${current}"`, 'version: "99.0.0"'));
   const before = readFileSync(stable, 'utf8');
   writeFileSync(path.join(f.settings, 'settings.json'), JSON.stringify({ statusLine: { command: `node "${stable}" statusline` } }));
   f.run(['hook', 'prompt']);

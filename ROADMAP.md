@@ -45,4 +45,4 @@ stage: beta
 ## 다음에 묶을 것 (리뷰 낮은 심각도, 2026-12-20)
 - [ ] {multi.polish} Claude 기록에도 worktree·aliases 적용, bare 저장소 worktree, Codex 세션 키 충돌, usage --provider JSON 반올림 ~S @decided(2026-12-20)
 - [ ] {sl.live.race} 실시간 한도 훅: 잠금 안쪽 30분 재검사가 막는 경합(두 프롬프트가 잠금을 차례로 얻는 경우) 시험 추가, 2분 넘은 잠금 정리 경합, 같은 버전 개발 중 고정 사본 미갱신 ~S @decided(2026-12-20)
-- [ ] {attr.parent} 상위 폴더(E:\Git_Project)에서 시작한 세션의 지출을 실제 작업한 저장소로 귀속 — 지금은 scopeburn 지출 대부분이 'Git_Project'로 잡혀 항목 비용이 $0.03/pt로 나옴 ~M @decided(2026-12-20)
+- [ ] {attr.parent} 상위 폴더(E:\Git_Project)에서 시작한 세션의 지출을 실제 작업한 저장소로 귀속 — 지금은 scopeburn 지출 대부분이 'Git_Project'로 잡혀 항목 비용이 $0.03/pt로 나옴 ~M (제안, 결정 전)
