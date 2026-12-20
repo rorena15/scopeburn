@@ -1,0 +1,105 @@
+{
+  "tests": [
+    "test/live-limits.test.ts"
+  ],
+  "mutations": [
+    {
+      "name": "consent ignored (non-TTY returns true)",
+      "file": "src/live-limits.ts",
+      "from": "if (!process.stdin.isTTY) return yes;",
+      "to": "if (!process.stdin.isTTY) return true;"
+    },
+    {
+      "name": "consent version not checked",
+      "file": "src/live-limits.ts",
+      "from": "cfg.liveLimitsConsent?.version === 1",
+      "to": "true"
+    },
+    {
+      "name": "recursion guard removed",
+      "file": "src/live-limits.ts",
+      "from": "process.env.SCOPEBURN_PROBE !== undefined || ",
+      "to": ""
+    },
+    {
+      "name": "30-min throttle removed",
+      "file": "src/live-limits.ts",
+      "from": "if (now - (readState().lastAttempt ?? 0) < 30 * 60_000) return;\n    mkdirSync",
+      "to": "mkdirSync",
+      "note": "the second check inside the lock still throttles; the race it covers has no test"
+    },
+    {
+      "name": "lock ignored",
+      "file": "src/live-limits.ts",
+      "from": "try { fd = openSync(lockFile(), 'wx'); } catch { return; }",
+      "to": "fd = openSync(lockFile(), 'w');"
+    },
+    {
+      "name": "utilization not x100",
+      "file": "src/live-limits.ts",
+      "from": "pct: w.utilization * 100",
+      "to": "pct: w.utilization"
+    },
+    {
+      "name": "resetsAt dropped",
+      "file": "src/live-limits.ts",
+      "from": "resetsAt: toEpochMs(w.resetsAt)",
+      "to": "resetsAt: null"
+    },
+    {
+      "name": "invalid utilization accepted",
+      "file": "src/live-limits.ts",
+      "from": "|| w.utilization < 0 || w.utilization > 1",
+      "to": ""
+    },
+    {
+      "name": "probe runs without consent",
+      "file": "src/live-limits.ts",
+      "from": "if (!liveEnabled()) return;\n    state(",
+      "to": "state("
+    },
+    {
+      "name": "no session persistence flag dropped",
+      "file": "src/live-limits.ts",
+      "from": "'--no-session-persistence', ",
+      "to": ""
+    },
+    {
+      "name": "recursion env not passed to child",
+      "file": "src/live-limits.ts",
+      "from": "SCOPEBURN_PROBE: '1'",
+      "to": "SCOPEBURN_X: '1'"
+    },
+    {
+      "name": "cwd = user cwd",
+      "file": "src/live-limits.ts",
+      "from": "cwd: dataDir(), env",
+      "to": "cwd: process.cwd(), env"
+    },
+    {
+      "name": "relative PATH allowed (unix)",
+      "file": "src/live-limits.ts",
+      "from": "if (!path.isAbsolute(dir)) continue;",
+      "to": "",
+      "note": "that branch only runs on Linux/macOS"
+    },
+    {
+      "name": "relative PATH allowed (win)",
+      "file": "src/live-limits.ts",
+      "from": "executableOnWindows('claude', true)",
+      "to": "executableOnWindows('claude', false)"
+    },
+    {
+      "name": "off keeps consent",
+      "file": "src/cli.ts",
+      "from": "cfg.liveLimitsConsent = null;",
+      "to": ""
+    },
+    {
+      "name": "timeout never fires",
+      "file": "src/live-limits.ts",
+      "from": "}, timeoutMs);",
+      "to": "}, timeoutMs * 1000);"
+    }
+  ]
+}
