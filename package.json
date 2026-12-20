@@ -37,7 +37,7 @@
     "build": "esbuild src/cli.ts --bundle --platform=node --format=esm --target=node18 --loader:.html=text --loader:.md=text --outfile=dist/scopeburn.js --banner:js=\"#!/usr/bin/env node\"",
     "build:plugin": "node scripts/build-plugin.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/*.test.ts",
+    "test": "node scripts/test.mjs",
     "prepublishOnly": "npm run typecheck && npm test && npm run build"
   },
   "devDependencies": {
