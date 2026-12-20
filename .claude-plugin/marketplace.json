@@ -9,7 +9,7 @@
     {
       "name": "scopeburn",
       "description": "Roadmap burn-up meets Claude Code token cost: see scope creep, per-item cost, and how much it will take to finish.",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "source": "./plugin",
       "category": "productivity",
       "homepage": "https://github.com/rorena15/scopeburn"

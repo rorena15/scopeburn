@@ -1,6 +1,6 @@
 {
   "name": "scopeburn",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Roadmap burn-up meets Claude Code token cost: see scope creep, per-item cost, and how much it will take to finish.",
   "author": {
     "name": "rorena15"
