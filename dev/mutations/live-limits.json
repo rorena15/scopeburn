@@ -79,8 +79,8 @@
     {
       "name": "probe runs without consent",
       "file": "src/live-limits.ts",
-      "from": "if (!liveEnabled()) return;\n    state(",
-      "to": "state(",
+      "from": "if (!liveEnabled()) return;\n    await refreshCodexLimits();",
+      "to": "await refreshCodexLimits();",
       "tests": [
         "test/live-limits.test.ts"
       ]
