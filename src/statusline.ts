@@ -8,6 +8,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { dataDir } from './cache.ts';
 import { loadConfig, saveConfig } from './config.ts';
+import packageInfo from '../package.json' with { type: 'json' };
 
 export interface Window {
   pct: number;
@@ -20,7 +21,7 @@ export interface Sample {
   session: string | null;
   five: Window | null;
   week: Window | null;
-  source: 'statusline' | 'manual';
+  source: 'statusline' | 'manual' | 'probe';
 }
 
 export const samplesFile = () => path.join(dataDir(), 'calibration.jsonl');
@@ -131,7 +132,7 @@ export async function statuslineMain() {
 
 // ---- install / uninstall into Claude Code settings ----
 
-function settingsPath(): string {
+export function settingsPath(): string {
   const base = process.env.CLAUDE_CONFIG_DIR?.split(path.delimiter).find(Boolean) ?? path.join(os.homedir(), '.claude');
   return path.join(base, 'settings.json');
 }
@@ -162,10 +163,36 @@ export function refreshStableCli() {
   try {
     const src = path.resolve(process.argv[1]);
     const dst = stableCli();
-    if (src === dst || !existsSync(dst) || !statuslineInstalled()) return;
-    if (readFileSync(src).equals(readFileSync(dst))) return;
+    if (src === dst || !existsSync(dst)) return;
+    const settings = JSON.parse(readFileSync(settingsPath(), 'utf8'));
+    const liveInstalled = settings.hooks?.UserPromptSubmit?.some((g: any) =>
+      g.hooks?.some((h: any) => typeof h.command === 'string' && h.command.includes(dst) && /hook live$/.test(h.command)));
+    if (!statuslineInstalled() && !liveInstalled) return;
+    const installed = bundledVersion(readFileSync(dst, 'utf8'));
+    if (!installed || !newerVersion(packageInfo.version, installed)) return;
     copyFileSync(src, dst);
   } catch {} // never fail a command because of this
+}
+
+/** esbuild embeds package.json as an object; scope the match to that object. */
+export function bundledVersion(bundle: string): string | null {
+  return /(?:var|const)\s+\w+\s*=\s*\{\s*name:\s*"scopeburn",\s*version:\s*"([^"]+)"/.exec(bundle)?.[1] ?? null;
+}
+
+export function newerVersion(current: string, installed: string): boolean {
+  const parse = (v: string) => /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([\da-zA-Z.-]+))?(?:\+[\da-zA-Z.-]+)?$/.exec(v);
+  const a = parse(current), b = parse(installed);
+  if (!a || !b) return false;
+  for (let i = 1; i <= 3; i++) if (Number(a[i]) !== Number(b[i])) return Number(a[i]) > Number(b[i]);
+  if (!a[4] || !b[4]) return !!b[4] && !a[4];
+  const x = a[4].split('.'), y = b[4].split('.');
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    if (x[i] === y[i]) continue;
+    if (x[i] === undefined || y[i] === undefined) return y[i] === undefined;
+    const nx = /^\d+$/.test(x[i]), ny = /^\d+$/.test(y[i]);
+    return nx && ny ? Number(x[i]) > Number(y[i]) : nx !== ny ? !nx : x[i] > y[i];
+  }
+  return false;
 }
 
 export function statuslineInstalled(): boolean {

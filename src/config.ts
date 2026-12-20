@@ -18,6 +18,9 @@ export interface Config {
   statuslineWrapped: string | null;
   /** record the 5h/weekly % the status line receives; false keeps the status line but stops recording */
   recordLimits: boolean;
+  liveLimits: boolean;
+  handoffHint: boolean;
+  liveLimitsConsent: { at: string; version: number } | null;
 }
 
 const DEFAULTS: Config = {
@@ -29,6 +32,9 @@ const DEFAULTS: Config = {
   ratePerUsd: null,
   statuslineWrapped: null,
   recordLimits: true,
+  liveLimits: false,
+  handoffHint: true,
+  liveLimitsConsent: null,
 };
 
 const file = () => path.join(dataDir(), 'config.json');

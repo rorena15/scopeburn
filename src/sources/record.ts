@@ -60,11 +60,11 @@ export interface RecordedRun {
   usage: OtherUsage;
 }
 
-function executableOnWindows(command: string): string {
+export function executableOnWindows(command: string, absolutePathOnly = false): string {
   // PATH only, like spawn without a shell: searching the current folder first would let a repo-local agy.cmd hijack the call.
   const dirs = /[\\/]/.test(command) ? [''] : (process.env.PATH ?? '').split(path.delimiter).filter(Boolean);
   const extensions = path.extname(command) ? [''] : (process.env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD').split(';');
-  for (const dir of dirs) for (const ext of extensions) {
+  for (const dir of dirs.filter(dir => !absolutePathOnly || path.isAbsolute(dir))) for (const ext of extensions) {
     const candidate = path.resolve(dir, command + ext.toLowerCase());
     if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;
   }
@@ -74,7 +74,7 @@ function executableOnWindows(command: string): string {
 // cmd.exe parses metacharacters even inside quoted arguments. Escape each parsing
 // layer (the command line and the batch shim) and preserve backslashes before quotes.
 const meta = /([()%!^"<>&|;, *?])/g;
-function batchArgument(value: string): string {
+export function batchArgument(value: string): string {
   const quoted = '"' + value.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\*)$/, '$1$1') + '"';
   return quoted.replace(meta, '^$1').replace(meta, '^$1');
 }

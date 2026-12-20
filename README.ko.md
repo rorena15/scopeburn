@@ -13,6 +13,7 @@
 
 모두 내 컴퓨터 안에서 돌아갑니다. Claude Code가 남기는 기록(`~/.claude/projects`)과 `ROADMAP.md` 파일만 읽습니다.
 **네트워크 요청을 하지 않고**, 사용 통계도 보내지 않습니다.
+예외로 실시간 한도 확인을 명시적으로 켜면(기본 꺼짐), 프롬프트를 보낼 때 최대 30분에 한 번 사용자의 `claude` CLI가 Anthropic에 짧은 Haiku 메시지를 보내며 소량의 한도를 씁니다. scopeburn은 로그인 토큰을 읽지 않습니다.
 
 ![scopeburn 대시보드: 사용액, 남은 범위, 5시간 구간, 프로젝트별 번업](docs/img/dashboard-overview-ko.png)
 
@@ -72,11 +73,16 @@ stage: beta
 | `record -- <명령...>` | 출력·종료 코드를 전달하고 숫자 사용량만 저장합니다. 예: `record -- agy --output-format json ...`. |
 | `roadmap [저장소…]` | 범위와 완료, 14일 증가 비율, 대기·진행 중 항목, 항목별 사용액, 끝내는 데 드는 비용 |
 | `limits` | 5시간·주간 구간의 사용액, 소모 속도, 추정 한도와 닿는 시각 |
+| `limits --live` | 실시간 확인이 켜져 있으면 30분 제한과 무관하게 CLI로 한 번 갱신하고 한도를 출력 |
+| `config --live-limits on\|off` | VS Code에서도 백그라운드 한도 확인을 켜거나 끕니다. 명시적 동의가 필요하며, 비대화형 실행은 `--yes`도 필요합니다. 끄면 훅과 동의를 삭제합니다. |
 | `report` / `serve` | 인터랙티브 대시보드를 HTML 파일 하나로, 또는 `127.0.0.1`에서 실시간으로 |
 | `init` | `ROADMAP.md` 틀 |
 | `calibrate <5h%> [주간%]` | `/usage`에 나온 값을 기록해 요금제 한도를 추정 |
 | `config --statusline on\|off` | Claude Code 상태줄로 5시간·주간 %를 자동 기록 (Pro/Max). 이미 쓰던 상태줄은 감싸서 유지합니다. `--record-limits off`는 상태줄은 두고 기록만 끕니다. `statusline install\|uninstall`과 같습니다. |
 | `config` | 과금 방식(`subscription` 또는 `api`), 요금제, 월 요금, 표시 통화 |
+| `config --handoff-hint on\|off` | Claude 한도가 높고 최근 Codex 표본에 여유가 있으면 다음 구현을 Codex로 넘기도록 알립니다(기본 on). prompt/live 훅은 재설정 창·사용량 구간마다 한 번, limits와 대시보드는 조건이 맞을 때마다 표시합니다. |
+
+재설정 시각이 있는 주간 표본이 쌓이면 `roadmap`에 주간 한도 대비 예상 %와 이번 주에 가능한 앞쪽 항목을 표시합니다. 진행 중인 항목이 우선이며, 각 프로젝트의 fits는 공유하는 남은 한도 전체를 기준으로 독립 계산합니다. `--items`는 `% wk`를, `--json`은 기존 프로젝트 키를 유지하면서 `_weekly`, projection의 `weekPct`·`fitsThisWeek`, `costs.byItemWeekPct`를 추가합니다. 한도 추정 표본이 3개 미만이면 대략값임을 표시합니다. 훅은 calibration 끝부분과 `codex-limits-latest.json`만 읽으며, Codex 로그를 읽는 명령과 live probe가 요약을 로컬에서 갱신합니다.
 | `doctor` | 파서·귀속 진단. 이슈에 그대로 붙여도 안전합니다. |
 | `hook install` | 계획·설계·결정을 말하면 Claude에게 `ROADMAP.md`에 적으라고 알려 줍니다 (UserPromptSubmit 훅, LLM 없이 낱말만 확인) |
 

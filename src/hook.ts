@@ -5,6 +5,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { ROADMAP_FILE } from './history.ts';
+import { handoffContext } from './handoff.ts';
 import { repoRootOfPath } from './repo.ts';
 import { writeJsonPreservingIndent } from './statusline.ts';
 
@@ -49,12 +50,13 @@ export function promptContext(prompt: string, cwd: string): string | null {
 }
 
 export async function promptHookMain() {
+  if (process.env.SCOPEBURN_PROBE !== undefined) return; // the live-limits probe's own claude run
   try {
     let raw = '';
     process.stdin.setEncoding('utf8');
     for await (const chunk of process.stdin) raw += chunk;
     const input = JSON.parse(raw);
-    const ctx = promptContext(String(input.prompt ?? ''), String(input.cwd ?? process.cwd()));
+    const ctx = [promptContext(String(input.prompt ?? ''), String(input.cwd ?? process.cwd())), handoffContext()].filter(Boolean).join(' ');
     if (ctx) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: ctx } }));
   } catch {} // never block or break the user's prompt
 }

@@ -19,6 +19,9 @@ import { appendSample, installStatusline, readSamples, refreshStableCli, statusl
 import { recordCommand } from './sources/record.ts';
 import { loadOther, otherItemCosts } from './sources/other.ts';
 import { otherTokens, type OtherRecord, type LimitSample } from './sources/codex.ts';
+import { installLiveHook, liveConsent, liveEnabled, liveHookMain, limitsProbe, uninstallLiveHook } from './live-limits.ts';
+import { weeklyBudget, weeklyProjection } from './weekly.ts';
+import { cachedHandoff } from './handoff.ts';
 
 interface Args {
   cmd: string;
@@ -62,7 +65,7 @@ function parseArgs(argv: string[]): Args {
     else if (f === '--local-only') a.localOnly = true;
     else if (f === '--items') a.opts.items = '1';
     else if (f === '--open') a.opts.open = '1';
-    else if (f === '--blank' || f === '--print') a.opts[f.slice(2)] = '1';
+    else if (['--blank', '--print', '--yes', '--live'].includes(f)) a.opts[f.slice(2)] = '1';
     else if (f === '--redact') a.opts.redact = '1';
     else if (f === '--out' || f === '--port') a.opts[f.slice(2)] = val();
     else if (f === '--provider') {
@@ -70,7 +73,7 @@ function parseArgs(argv: string[]): Args {
       if (!['claude', 'codex', 'agy', 'all'].includes(provider)) throw new Error('--provider must be claude|codex|agy|all');
       a.opts.provider = provider;
     }
-    else if (['--billing', '--plan', '--fee', '--currency', '--rate', '--statusline', '--record-limits'].includes(f)) a.opts[f.slice(2)] = val();
+    else if (['--billing', '--plan', '--fee', '--currency', '--rate', '--statusline', '--record-limits', '--live-limits', '--handoff-hint'].includes(f)) a.opts[f.slice(2)] = val();
     else throw new Error(`unknown option: ${f}`);
   }
   if (!a.since) {
@@ -308,20 +311,25 @@ function cmdRoadmap(args: Args, records: UsageRecord[], prices: PriceTable, cfg:
   }
   const projects = analyzeProjects(roots, records, prices);
   const ix = buildCostIndex(records, prices);
-  const cap5h = windowStatus(ix, resolveSamples(ix, readSamples()), 'five')?.cap?.median ?? null;
+  const samples = resolveSamples(ix, readSamples());
+  const cap5h = windowStatus(ix, samples, 'five')?.cap?.median ?? null;
+  const weekly = weeklyBudget(ix, samples);
+  const rough = weekly && weekly.capSamples < 3 ? ` (rough: ${weekly.capSamples} samples)` : '';
 
-  const out: Record<string, unknown> = {};
+  const out: Record<string, unknown> = { _weekly: weekly };
   for (const { root, snaps, sum, tl, costs, proj, lastActive: last } of projects) {
     const ai = otherItemCosts(root, other, tl);
     const aiTokens = (key: string) => ({ claude: costs.byItem.get(key)?.tokens ?? 0, codex: ai.codex.byItem.get(key)?.tokens ?? 0, agy: ai.agy.byItem.get(key)?.tokens ?? 0 });
     const pts = burnup(snaps);
+    const weeklyProj = weeklyProjection(tl, proj, weekly);
     if (args.json) {
       out[root] = {
         summary: sum,
         burnup: pts,
         lastActivity: last,
-        costs: { byItem: Object.fromEntries(costs.byItem), outside: costs.outside, total: costs.total, taggedCommits: costs.taggedCommits },
-        projection: proj,
+        costs: { byItem: Object.fromEntries(costs.byItem), outside: costs.outside, total: costs.total, taggedCommits: costs.taggedCommits,
+          byItemWeekPct: weekly ? Object.fromEntries([...costs.byItem].map(([key, s]) => [key, s.usd / weekly.capUsd * 100])) : {} },
+        projection: weeklyProj,
         aiTokens: Object.fromEntries(tl.map(t => [t.item.key, aiTokens(t.item.key)])),
       };
       continue;
@@ -361,15 +369,26 @@ function cmdRoadmap(args: Args, records: UsageRecord[], prices: PriceTable, cfg:
     if (args.opts.items) for (const t of tl) {
       const tok = aiTokens(t.item.key), total = tok.claude + tok.codex + tok.agy;
       const bar = Object.entries(tok).filter(([, n]) => n > 0).map(([p, n]) => `${p} ${'█'.repeat(total ? Math.round(n / total * 20) : 0)} ${total ? (n / total * 100).toFixed(1) : '0'}% (${fmt(n)})`).join(' · ');
-      console.log(`    ${money(costs.byItem.get(t.item.key)?.usd ?? 0, cfg).padStart(8)}  ${itemLabel(t.item.key, t.item.title)}  ${bar}`);
+      const usd = costs.byItem.get(t.item.key)?.usd ?? 0;
+      console.log(`    ${money(usd, cfg).padStart(8)}${weekly ? ` ≈ ${(usd / weekly.capUsd * 100).toFixed(1)}% wk${rough}` : ''}  ${itemLabel(t.item.key, t.item.title)}  ${bar}`);
     }
     if (proj && proj.remainingPoints > 0) {
       const basis = proj.basis === 'project' ? `this project's ${proj.basedOnItems} finished items` : 'finished items across all projects';
       let line = `  to finish ${proj.remainingPoints} open pts: ≈ ${money(proj.usd, cfg)} API-equivalent (${money(proj.usdPerPoint, cfg)}/pt, median of ${basis})`;
       if (cap5h) line += ` ≈ ${(proj.usd / cap5h).toFixed(1)} five-hour windows`;
+      if (weeklyProj?.weekPct !== undefined) line += ` ≈ ${weeklyProj.weekPct.toFixed(1)}% of a weekly limit${rough}`;
       console.log(line);
     } else if (!proj && n.openItems) console.log('  to finish: not enough finished items with recorded spend yet (needs 5)');
 
+    if (weekly && weeklyProj && weekly.remainingPct !== null) {
+      const open = tl.filter(t => t.item.status === 'open').sort((a, b) => Number(!!b.start) - Number(!!a.start));
+      const fits = new Set(weeklyProj.fitsThisWeek);
+      const label = (t: typeof open[number]) => `{${t.item.key}} ~${t.item.size}`;
+      const fitText = open.filter(t => fits.has(t.item.key)).map(label).join(', ') || (open.length
+        ? `none (first open item ≈ ${(open[0].item.points * weeklyProj.usdPerPoint / weekly.capUsd * 100).toFixed(1)}% of a week)` : 'none');
+      const reset = weekly.resetsAt ? new Date(weekly.resetsAt).toLocaleString('en-US', { weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : 'unknown';
+      console.log(`  this week: ≈ ${weekly.remainingPct.toFixed(1)}% left (resets ${reset}) — fits: ${fitText}; next week: ${open.filter(t => !fits.has(t.item.key)).map(label).join(', ') || 'none'}${rough}`);
+    }
     const noId = sum.warnings.filter((w) => w.includes('no {ID}')).length;
     if (noId) console.log(`  note: ${noId} items have no {ID}; their history is tracked by title, so renaming one breaks its timeline`);
     for (const w of sum.warnings.filter((w) => !w.includes('no {ID}')).slice(0, 3)) console.log(`  note: ${w}`);
@@ -377,6 +396,11 @@ function cmdRoadmap(args: Args, records: UsageRecord[], prices: PriceTable, cfg:
     console.log('');
   }
   if (args.json) console.log(JSON.stringify(out, null, 2));
+  else if (!weekly) console.log('weekly figures appear once limit samples have a reset time (status line, or scopeburn config --live-limits on)');
+  else if (projects.length > 1) {
+    const total = projects.reduce((s, p) => s + (p.proj?.usd ?? 0), 0) / weekly.capUsd * 100;
+    console.log(`all projects: open work ≈ ${total.toFixed(1)}% of a weekly limit${projects.some(p => !p.proj && p.sum.now.openItems) ? ' (known projections only)' : ''}; this week ${weekly.remainingPct === null ? 'unknown' : `≈ ${weekly.remainingPct.toFixed(1)}% left`}${rough} (fits are per project; they share the same weekly limit)`);
+  }
 }
 
 const HELP = `scopeburn: roadmap burn-up meets Claude Code spend (all local, no network)
@@ -385,7 +409,7 @@ const HELP = `scopeburn: roadmap burn-up meets Claude Code spend (all local, no 
              [--provider claude|codex|agy|all]  default: claude; other AIs are not priced
   record     -- <command...>                   run a command and save numeric token usage
   roadmap    [repo...] [--items] [--json]        burn-up, waiting items, spend per item, cost to finish
-  limits     [--local-only] [--json]             5-hour / weekly windows, cap estimate, time to cap
+  limits     [--local-only] [--json] [--live]    5-hour / weekly windows, cap estimate, time to cap
   report     [--out file] [--open] [--redact]    interactive dashboard (one HTML file)
   serve      [--port 4719] [--open] [--redact]   live dashboard on localhost
   init       [repo] [--days 90] [--print] [--blank]  draft a ROADMAP.md from git history and doc to-dos
@@ -393,6 +417,8 @@ const HELP = `scopeburn: roadmap burn-up meets Claude Code spend (all local, no 
   config     [--billing subscription|api] [--plan P] [--fee USD] [--currency C --rate R]
              [--statusline on|off]  install or remove the status line that records 5h/weekly % (Pro/Max)
              [--record-limits on|off]  keep the status line but stop or resume recording
+             [--live-limits on|off] [--yes]  opt in to background CLI quota checks (uses quota)
+             [--handoff-hint on|off]  suggest handing implementation to Codex when it has room
   statusline install|uninstall                   same as config --statusline on|off
   skill      install|uninstall                   install the /scopeburn Claude Code skill
   hook       install|uninstall                   remind Claude to update ROADMAP.md when you plan, design or decide
@@ -405,11 +431,14 @@ async function main() {
     process.exitCode = await recordCommand(raw.slice(2));
     return;
   }
+  // Handle silent background entry points before telemetry, settings refresh or argument errors.
+  if (raw[0] === 'hook' && raw[1] === 'live') return liveHookMain();
+  if (raw[0] === 'limits-probe') return limitsProbe();
   const args = parseArgs(process.argv.slice(2));
   // The status line and the prompt hook fire on their own; they aren't someone choosing to use scopeburn.
   if (args.cmd !== 'statusline' && args.cmd !== 'hook' && args.cmd !== 'help') recordRun(args.cmd);
   // Keep the status line's stable copy on the version that just ran (npx @latest, plugin or a local build).
-  if (args.cmd !== 'statusline') refreshStableCli();
+  if (args.cmd !== 'statusline' && args.cmd !== 'hook') refreshStableCli();
   if (args.cmd === 'hook') {
     const sub = args.positional[0];
     if (sub === 'prompt') return promptHookMain();
@@ -450,14 +479,32 @@ async function main() {
       return v === 'on';
     };
     if (o['record-limits']) cfg.recordLimits = onOff('record-limits', o['record-limits']);
+    if (o['handoff-hint']) cfg.handoffHint = onOff('handoff-hint', o['handoff-hint']);
     const sl = o.statusline;
     if (sl) onOff('statusline', sl);
+    const live = o['live-limits'];
+    if (live) {
+      const enabled = onOff('live-limits', live);
+      if (enabled && !await liveConsent(!!o.yes)) { process.exitCode = 1; return; }
+      if (enabled) {
+        installLiveHook();
+        cfg.liveLimits = true;
+        cfg.liveLimitsConsent = { at: new Date().toISOString(), version: 1 };
+      } else {
+        // Revoke permission before editing settings, even if that edit fails.
+        cfg.liveLimits = false;
+        cfg.liveLimitsConsent = null;
+        saveConfig(cfg);
+        uninstallLiveHook();
+      }
+    }
     const rest = Object.keys(o).filter((k) => k !== 'statusline');
     if (rest.length) saveConfig(cfg);
     // install/uninstall edit Claude Code's settings.json and keep their own fields in config.json
     if (sl === 'on') console.error(`scopeburn status line ${installStatusline()}`);
     if (sl === 'off') console.error(uninstallStatusline());
-    return console.log(JSON.stringify({ ...loadConfig(), statusline: statuslineInstalled() ? 'on' : 'off' }, null, 2));
+    const current = loadConfig();
+    return console.log(JSON.stringify({ ...current, liveLimits: liveEnabled() ? 'on' : 'off', statusline: statuslineInstalled() ? 'on' : 'off' }, null, 2));
   }
 
   if (args.cmd === 'calibrate') {
@@ -468,6 +515,10 @@ async function main() {
     return console.log('calibration sample recorded');
   }
 
+  if (args.cmd === 'limits' && args.opts.live) {
+    if (liveEnabled()) await limitsProbe();
+    else console.error('Live limits are off. Enable with: scopeburn config --live-limits on');
+  }
   const prices = loadPrices();
   const { roots, res } = await loadAll(args);
   const other = ['usage', 'roadmap', 'report', 'limits'].includes(args.cmd) ? await loadOther(args.noCache) : { records: [], limits: [] };
@@ -511,6 +562,8 @@ async function main() {
     console.log('');
     describeWindow('Weekly', week, cfg, now);
     describeOtherLimits(other.limits);
+    const hint = cachedHandoff();
+    if (hint) console.log(hint.line);
     if (!samples.length) console.log('\nNo calibration samples yet. `scopeburn statusline install` records them automatically (Pro/Max).');
     return;
   }

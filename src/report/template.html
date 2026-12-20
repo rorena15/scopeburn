@@ -237,6 +237,10 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
       simulate: "What will it take to finish?",
       simulateSub: "Uncheck items you might cut. Cost = points × median spend per point of finished items.",
       toFinish: "to finish",
+      perWeek: "/ week",
+      roughSamples: "rough: {n} samples",
+      handoffRoom: "Codex has room",
+      handoffTask: "hand the next implementation task to Codex",
       windows: "five-hour windows",
       noRate: "Not enough finished items with spend yet (needs 5).",
       rateProject: "this project",
@@ -382,6 +386,10 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
       simulate: "끝내려면 얼마나 들까?",
       simulateSub: "자를 수도 있는 항목은 체크를 빼보세요. 비용 = 점수 × 완료 항목의 점당 비용 중앙값.",
       toFinish: "끝내는 데",
+      perWeek: "/ 주",
+      roughSamples: "대략: 표본 {n}개",
+      handoffRoom: "Codex 한도에 여유가 있어요",
+      handoffTask: "다음 구현 작업을 Codex에 넘겨 주세요",
       windows: "5시간 구간",
       noRate: "비용이 기록된 완료 항목이 아직 부족해요 (5개 필요).",
       rateProject: "이 프로젝트",
@@ -1071,6 +1079,10 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
     });
     box.replaceChildren(svg);
   }
+  function weeklyText(pct) {
+    const rough = DATA.weekly && DATA.weekly.capSamples < 3 ? ` (${t("roughSamples").replace("{n}", DATA.weekly.capSamples)})` : "";
+    return `≈ ${pct.toFixed(1)}% ${t("perWeek")}${rough}`;
+  }
   function simulator(p) {
     const open = p.items.filter((i) => i.status === "open");
     const cap = DATA.limits.five && DATA.limits.five.cap ? DATA.limits.five.cap.median : null;
@@ -1086,7 +1098,8 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
         el("div", { class: "label" }, `${t("toFinish")} ${pts} ${t("pts")}`),
         el("div", { class: "value" }, fmtUsd(usd)),
         el("div", { class: "note" }, `${fmtUsd(p.usdPerPoint)}${t("perPt")} · ${p.rateBasis === "project" ? t("rateProject") : t("rateAll")}`, info("perPoint")),
-        ...cap ? [el("div", { class: "note" }, `≈ ${(usd / cap).toFixed(1)} ${t("windows")}`)] : []
+        ...cap ? [el("div", { class: "note" }, `≈ ${(usd / cap).toFixed(1)} ${t("windows")}`)] : [],
+        ...DATA.weekly ? [el("div", { class: "note" }, weeklyText(usd / DATA.weekly.capUsd * 100))] : []
       );
     };
     recompute();
@@ -1154,7 +1167,7 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
           el("td", {}, i.done || i.cut || ""),
           el("td", { class: "num" }, lead),
           el("td", { class: "num" + (i.ageDays >= 14 ? " warn" : "") }, i.ageDays ?? "—"),
-          el("td", { class: "num" }, i.usd ? fmtUsdShort(i.usd) : ""),
+          el("td", { class: "num", title: i.weekPct != null ? weeklyText(i.weekPct) : "" }, i.usd ? fmtUsdShort(i.usd) : ""),
           el("td", {}, aiRatio(i.aiTokens))
         );
         const toggle = () => {
@@ -1387,6 +1400,7 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
         input.remove();
       }
     } }, t("copy")))));
+    if (DATA.handoff) $("limits").append(el("p", { class: "note" }, DATA.handoff.replace("Codex has room", t("handoffRoom")).replace("hand the next implementation task to Codex", t("handoffTask"))));
     const sample = DATA.otherLimits;
     if (sample) $("limits").append(el("section", {class:"card"}, el("h2", {}, "Codex"), el("p", {class:"note"}, fmtTime(sample.ts)),
       ...["primary", "secondary"].flatMap(name => {

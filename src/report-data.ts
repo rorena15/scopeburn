@@ -10,6 +10,8 @@ import type { UsageRecord } from './logs.ts';
 import { costOf, normalizeModel, type PriceTable } from './prices.ts';
 import type { Status } from './roadmap.ts';
 import { readSamples } from './statusline.ts';
+import { weeklyBudget, weeklyProjection, type Weekly } from './weekly.ts';
+import { handoffHint } from './handoff.ts';
 import { otherTokens, type OtherRecord, type LimitSample } from './sources/codex.ts';
 import { otherItemCosts, collaborationStats, type AITokens, type CohortStats } from './sources/other.ts';
 
@@ -30,6 +32,7 @@ export interface ReportItem {
   leadDays: number | null;
   ageDays: number | null;
   usd: number;
+  weekPct: number | null;
   usdViaCommits: number;
   aiTokens: AITokens;
 }
@@ -51,6 +54,8 @@ export interface ReportProject {
   items: ReportItem[];
   spend: { total: number; outside: number; taggedCommits: number };
   usdPerPoint: number | null;
+  projection: ReturnType<typeof weeklyProjection>;
+  costs: { byItemWeekPct: Record<string, number> };
   rateBasis: 'project' | 'all-projects' | null;
   lastActive: number | null;
   warnings: string[];
@@ -69,6 +74,8 @@ export interface ReportData {
   projects: ReportProject[];
   limits: { five: WindowStatus | null; week: WindowStatus | null; samples: number };
   otherLimits: LimitSample | null;
+  weekly: Weekly;
+  handoff: string | null;
   /** day, project index, model index, provider, tokens; Claude dollars stay in daily. */
   otherDaily: [string, number, number, 'codex' | 'agy', number][];
 }
@@ -136,6 +143,9 @@ export function buildReportData(records: UsageRecord[], prices: PriceTable, cfg:
   }
   const roots = [...new Set([...discoverRoadmapRoots(records), ...other.flatMap(r => r.repo && existsSync(path.join(r.repo, 'ROADMAP.md')) ? [r.repo] : [])])];
   const analyses = analyzeProjects(roots, records, prices, usage);
+  const ix = buildCostIndex(records, prices);
+  const samples = resolveSamples(ix, readSamples());
+  const weekly = weeklyBudget(ix, samples);
   const projects: ReportProject[] = analyses.map((p) => {
     const ai = otherItemCosts(p.root, other, p.tl);
     return {
@@ -170,12 +180,15 @@ export function buildReportData(records: UsageRecord[], prices: PriceTable, cfg:
           leadDays: t.leadDays,
           ageDays: t.ageDays,
           usd: round(c?.usd ?? 0),
+          weekPct: weekly ? (c?.usd ?? 0) / weekly.capUsd * 100 : null,
           usdViaCommits: round(c?.viaCommits ?? 0),
           aiTokens: { claude: c?.tokens ?? 0, codex: ai.codex.byItem.get(t.item.key)?.tokens ?? 0, agy: ai.agy.byItem.get(t.item.key)?.tokens ?? 0 },
         };
       }),
       spend: { total: round(p.costs.total.usd), outside: round(p.costs.outside.usd), taggedCommits: p.costs.taggedCommits },
       usdPerPoint: p.proj ? round(p.proj.usdPerPoint) : null,
+      projection: weeklyProjection(p.tl, p.proj, weekly),
+      costs: { byItemWeekPct: weekly ? Object.fromEntries([...p.costs.byItem].map(([k, s]) => [k, s.usd / weekly.capUsd * 100])) : {} },
       rateBasis: p.proj?.basis ?? null,
       lastActive: p.lastActive,
       warnings: p.sum.warnings,
@@ -184,8 +197,6 @@ export function buildReportData(records: UsageRecord[], prices: PriceTable, cfg:
   });
   for (const p of projects) p.collaboration = collaborationStats(p.items);
 
-  const ix = buildCostIndex(records, prices);
-  const samples = resolveSamples(ix, readSamples());
   return {
     version: 1,
     generatedAt: Date.now(),
@@ -195,6 +206,8 @@ export function buildReportData(records: UsageRecord[], prices: PriceTable, cfg:
     daily,
     otherDaily: [...otherAgg.values()].sort((a, b) => a[0].localeCompare(b[0])),
     otherLimits: [...otherLimits].sort((a, b) => b.ts - a.ts)[0] ?? null,
+    weekly,
+    handoff: handoffHint(samples, [...otherLimits].sort((a, b) => b.ts - a.ts)[0] ?? null, cfg.handoffHint)?.line ?? null,
     projects,
     limits: { five: windowStatus(ix, samples, 'five'), week: windowStatus(ix, samples, 'week'), samples: samples.length },
   };

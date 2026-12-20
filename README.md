@@ -13,6 +13,7 @@ Plenty of tools count your tokens. scopeburn ties them to your progress. For eac
 
 Everything runs locally. scopeburn reads Claude Code's own logs (`~/.claude/projects`) and your `ROADMAP.md` files.
 It makes **no network requests** and sends no telemetry.
+If you explicitly enable live limits (off by default), your own `claude` CLI sends one short Haiku message to Anthropic, using a small amount of quota, at most once every 30 minutes when you send prompts. scopeburn never reads login tokens.
 
 ![scopeburn dashboard: spend, remaining scope, 5-hour window, project burn-ups](docs/img/dashboard-overview.png)
 
@@ -74,11 +75,16 @@ stage: beta
 | `record -- <command...>` | Forward command output and exit code; save numeric usage only, e.g. `record -- agy --output-format json ...`. |
 | `roadmap [repo…]` | Scope vs done, the 14-day growth ratio, waiting and in-progress items, spend per item, cost to finish |
 | `limits` | 5-hour and weekly windows: spend, burn rate, estimated cap and when you'll hit it |
+| `limits --live` | Refresh limits once through your CLI if live limits are enabled (ignores the 30-minute interval), then show limits |
+| `config --live-limits on\|off` | Enable/disable background quota checks, including in VS Code. Requires explicit consent; non-interactive use also requires `--yes`. Disabling removes the hook and consent. |
 | `report` / `serve` | Interactive dashboard as a single HTML file, or live on `127.0.0.1` |
 | `init` | `ROADMAP.md` template |
 | `calibrate <5h%> [week%]` | Record what `/usage` shows, to estimate your plan's cap |
 | `config --statusline on\|off` | Record the 5-hour and weekly % automatically from Claude Code's status line (Pro/Max). Wraps any status line you already have; `--record-limits off` keeps it but stops recording. Same as `statusline install\|uninstall`. |
 | `config` | Billing (`subscription` or `api`), plan, monthly fee, display currency |
+| `config --handoff-hint on\|off` | Suggest handing implementation to Codex when Claude is near its limit and recent Codex samples show room (on by default). Prompt/live hooks notify once per reset and usage band; limits and the dashboard always show the current hint. |
+
+With reset-bearing weekly samples, `roadmap` shows approximate weekly percentages and which open items fit this week, prioritizing started items. Projects share the weekly limit; each project's fit uses the whole remaining budget independently. `--items` adds `% wk`; `--json` preserves project keys and adds `_weekly`, projection `weekPct`/`fitsThisWeek`, and `costs.byItemWeekPct`. Fewer than three cap samples are marked rough. Hooks read only the calibration tail and `codex-limits-latest.json`, which commands reading Codex logs and the live probe refresh locally.
 | `doctor` | Parser and attribution diagnostics, safe to paste into an issue |
 | `hook install` | When you plan, design or decide something, Claude is reminded to record it in `ROADMAP.md` (a UserPromptSubmit hook; no LLM, just a keyword check) |
 

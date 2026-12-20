@@ -1,0 +1,146 @@
+{
+  "tests": [
+    "test/limit-utilization.test.ts",
+    "test/limit-dashboard.test.ts",
+    "test/live-limits.test.ts",
+    "test/statusline-config.test.ts"
+  ],
+  "mutations": [
+    {
+      "name": "fits: started items not first",
+      "file": "src/weekly.ts",
+      "from": "open = tl.filter(t => t.item.status === 'open').sort((a, b) => Number(!!b.start) - Number(!!a.start));",
+      "to": "open = tl.filter(t => t.item.status === 'open');",
+      "tests": [
+        "test/limit-utilization.test.ts"
+      ]
+    },
+    {
+      "name": "weekPct not x100",
+      "file": "src/weekly.ts",
+      "from": "weekPct: proj.usd / weekly.capUsd * 100",
+      "to": "weekPct: proj.usd / weekly.capUsd",
+      "tests": [
+        "test/limit-utilization.test.ts"
+      ]
+    },
+    {
+      "name": "remaining ignores reported pct",
+      "file": "src/weekly.ts",
+      "from": "(w.reportedPct ?? w.spent / cap.median * 100)",
+      "to": "(w.spent / cap.median * 100)",
+      "tests": [
+        "test/limit-utilization.test.ts"
+      ]
+    },
+    {
+      "name": "handoff: Claude 5h threshold 80 -> 81",
+      "file": "src/handoff.ts",
+      "from": "(k === 'five' ? 80 : 90)",
+      "to": "(k === 'five' ? 81 : 90)",
+      "tests": [
+        "test/limit-utilization.test.ts"
+      ]
+    },
+    {
+      "name": "handoff: Codex threshold 50 -> 51",
+      "file": "src/handoff.ts",
+      "from": "room(codex.primary, 50)",
+      "to": "room(codex.primary, 51)",
+      "tests": [
+        "test/limit-utilization.test.ts"
+      ]
+    },
+    {
+      "name": "handoff: Claude sample age 60 -> 62 min",
+      "file": "src/handoff.ts",
+      "from": "now - latest.ts > 60 * 60000",
+      "to": "now - latest.ts > 62 * 60000",
+      "tests": [
+        "test/limit-utilization.test.ts"
+      ]
+    },
+    {
+      "name": "handoff: Codex sample age 6h -> 8h",
+      "file": "src/handoff.ts",
+      "from": "now - codex.ts > 6 * 3600000",
+      "to": "now - codex.ts > 8 * 3600000",
+      "tests": [
+        "test/limit-utilization.test.ts"
+      ]
+    },
+    {
+      "name": "handoff: config off ignored",
+      "file": "src/handoff.ts",
+      "from": "if (enabled !== true || !codex",
+      "to": "if (!codex",
+      "tests": [
+        "test/limit-utilization.test.ts"
+      ]
+    },
+    {
+      "name": "handoff: once-per-window flag not exclusive",
+      "file": "src/handoff.ts",
+      "from": "openSync(path.join(dir, `${hint.key}.flag`), 'wx')",
+      "to": "openSync(path.join(dir, `${hint.key}.flag`), 'w')",
+      "tests": [
+        "test/limit-utilization.test.ts"
+      ]
+    },
+    {
+      "name": "handoff: probe recursion guard removed",
+      "file": "src/handoff.ts",
+      "from": "if (process.env.SCOPEBURN_PROBE !== undefined) return null;\n",
+      "to": "",
+      "tests": [
+        "test/limit-utilization.test.ts"
+      ]
+    },
+    {
+      "name": "handoff: Codex weekly room ignored",
+      "file": "src/handoff.ts",
+      "from": "if (!room(codex.primary, 50) || codex.secondary && !room(codex.secondary, 80)) return null;",
+      "to": "if (!room(codex.primary, 50)) return null;",
+      "tests": [
+        "test/limit-utilization.test.ts"
+      ]
+    },
+    {
+      "name": "stable copy: downgrade allowed",
+      "file": "src/statusline.ts",
+      "from": "if (!installed || !newerVersion(packageInfo.version, installed)) return;",
+      "to": "if (!installed) return;",
+      "tests": [
+        "test/limit-utilization.test.ts",
+        "test/statusline-config.test.ts"
+      ]
+    },
+    {
+      "name": "codex probe: UTC folders",
+      "file": "src/sources/codex.ts",
+      "from": "const date = [String(d.getFullYear()), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')];",
+      "to": "const date = d.toISOString().slice(0, 10).split('-');",
+      "tests": [
+        "test/limit-utilization.test.ts"
+      ]
+    },
+    {
+      "name": "review: flags expire after a day instead of at window reset",
+      "file": "src/handoff.ts",
+      "from": "if (m && Number(m[1]) <= Date.now())",
+      "to": "if (m)",
+      "tests": [
+        "test/limit-utilization.test.ts"
+      ]
+    },
+    {
+      "name": "review: prompt hook runs inside the probe",
+      "file": "src/hook.ts",
+      "from": "  if (process.env.SCOPEBURN_PROBE !== undefined) return; // the live-limits probe's own claude run\n",
+      "to": "",
+      "tests": [
+        "test/limit-utilization.test.ts"
+      ]
+    }
+  ]
+}
