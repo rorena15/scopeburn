@@ -9,6 +9,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const tmp = mkdtempSync(path.join(tmpdir(), 'scopeburn-smoke-'));
 const repo = path.join(tmp, 'demo repo');
 const env = { ...process.env, CLAUDE_CONFIG_DIR: path.join(tmp, 'claude'), SCOPEBURN_HOME: path.join(tmp, 'scopeburn'),
+  CODEX_HOME: path.join(tmp, 'codex'),
   npm_config_cache: path.join(tmp, 'npm-cache'), npm_config_offline: 'true', npm_config_update_notifier: 'false',
   GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: path.join(tmp, 'gitconfig'),
   GIT_AUTHOR_NAME: 'Smoke', GIT_AUTHOR_EMAIL: 'smoke@example.invalid', GIT_COMMITTER_NAME: 'Smoke', GIT_COMMITTER_EMAIL: 'smoke@example.invalid' };
@@ -42,6 +43,12 @@ try {
   mkdirSync(logs, { recursive: true });
   const fixture = readFileSync(new URL('../test/fixtures/smoke/s1.jsonl', import.meta.url), 'utf8');
   writeFileSync(path.join(logs, 's1.jsonl'), fixture.trim().split(/\r?\n/).map((line) => JSON.stringify({ ...JSON.parse(line), cwd: repo, timestamp: new Date().toISOString() })).join('\n') + '\n');
+  const codexLogs = path.join(env.CODEX_HOME, 'sessions');
+  mkdirSync(codexLogs, { recursive: true });
+  writeFileSync(path.join(codexLogs, 'rollout-smoke.jsonl'), [
+    {type:'session_meta', payload:{session_id:'smoke-codex', cwd:repo}},
+    {timestamp:new Date().toISOString(), type:'event_msg', payload:{type:'token_count', info:{total_token_usage:{input_tokens:100, cached_input_tokens:20, output_tokens:10, reasoning_output_tokens:5}}}},
+  ].map(r => JSON.stringify(r)).join('\n') + '\n');
 
   npm(['run', 'build']);
   const packed = JSON.parse(npm(['pack', '--json', '--ignore-scripts', '--pack-destination', tmp, '--offline']));
@@ -55,6 +62,11 @@ try {
   assert.equal(totals[0].input, 123);
   assert.equal(totals[0].total, 198);
   console.log('usage: input=123, total=198');
+  const allAI = JSON.parse(run(process.execPath, [cli, 'usage', '--provider', 'all', '--json'], repo));
+  assert.equal(allAI.find(r => r.provider === 'claude').total, 198);
+  assert.equal(allAI.find(r => r.provider === 'codex').total, 110);
+  assert.equal(allAI.find(r => r.provider === 'codex').usd, null);
+  console.log('usage --provider all: Claude=198, Codex=110, Codex unpriced');
   const roadmap = run(process.execPath, [cli, 'roadmap', repo], repo);
   assert.ok(roadmap.includes('{smoke.open}'), roadmap);
   assert.ok(roadmap.includes('done 1 (50%)'), roadmap);

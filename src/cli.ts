@@ -16,6 +16,9 @@ import { burnup, ROADMAP_FILE } from './history.ts';
 import { costOf, loadPrices, normalizeModel, type PriceTable } from './prices.ts';
 import { repoRootOfPath } from './repo.ts';
 import { appendSample, installStatusline, readSamples, statuslineMain, uninstallStatusline } from './statusline.ts';
+import { recordCommand } from './sources/record.ts';
+import { loadOther, otherItemCosts } from './sources/other.ts';
+import { otherTokens, type OtherRecord, type LimitSample } from './sources/codex.ts';
 
 interface Args {
   cmd: string;
@@ -62,6 +65,11 @@ function parseArgs(argv: string[]): Args {
     else if (f === '--blank' || f === '--print') a.opts[f.slice(2)] = '1';
     else if (f === '--redact') a.opts.redact = '1';
     else if (f === '--out' || f === '--port') a.opts[f.slice(2)] = val();
+    else if (f === '--provider') {
+      const provider = val();
+      if (!['claude', 'codex', 'agy', 'all'].includes(provider)) throw new Error('--provider must be claude|codex|agy|all');
+      a.opts.provider = provider;
+    }
     else if (['--billing', '--plan', '--fee', '--currency', '--rate'].includes(f)) a.opts[f.slice(2)] = val();
     else throw new Error(`unknown option: ${f}`);
   }
@@ -134,7 +142,6 @@ function table(rows: string[][]) {
 
 async function loadAll(args: Args) {
   const roots = defaultLogRoots();
-  if (!roots.length) throw new Error('No Claude Code logs found (looked in ~/.claude/projects and ~/.config/claude/projects).');
   const files = listLogFiles(roots);
   const tty = process.stderr.isTTY;
   const res = await loadRecords(files, {
@@ -190,7 +197,8 @@ function cmdDoctor(roots: string[], res: Awaited<ReturnType<typeof loadRecords>>
   );
 }
 
-function cmdUsage(args: Args, inRange: UsageRecord[], prices: PriceTable, cfg: Config) {
+function cmdUsage(args: Args, inRange: UsageRecord[], prices: PriceTable, cfg: Config, other: OtherRecord[]) {
+  if (args.opts.provider && args.opts.provider !== 'claude') return cmdOtherUsage(args, inRange, prices, other);
   const g = [...group(attribute(inRange), args.by, prices)].sort((a, b) => (args.by === 'day' ? a[0].localeCompare(b[0]) : b[1].usd - a[1].usd));
   if (args.json) {
     const round = (t: Totals) => Object.fromEntries(Object.entries(t).map(([f, v]) => [f, f === 'usd' ? Math.round(v * 100) / 100 : Math.round(v)]));
@@ -215,6 +223,46 @@ function cmdUsage(args: Args, inRange: UsageRecord[], prices: PriceTable, cfg: C
   if (missing.length) console.log(`No price for: ${missing.join(', ')} (excluded from $; add them in ~/.scopeburn/prices.override.json)`);
   console.log(`Prices: ${prices.source} (checked ${prices.checked})`);
   if (!cfg.billing) console.log('Tip: tell scopeburn how you pay — `scopeburn config --billing subscription --plan max5 --fee 100` or `--billing api`.');
+  const summaries = (['codex', 'agy'] as const).flatMap(p => {
+    const n = other.filter(r => r.provider === p).reduce((s, r) => s + otherTokens(r.usage), 0);
+    return n ? [`${p} ${fmt(n)} tok`] : [];
+  });
+  if (summaries.length) console.log(`Other AIs (not priced): ${summaries.join(', ')} — scopeburn usage --provider all`);
+}
+
+function cmdOtherUsage(args: Args, claude: UsageRecord[], prices: PriceTable, other: OtherRecord[]) {
+  type Row = { provider: string; group: string; input: number; cachedInput: number; cacheWrite: number; output: number; reasoning: number; total: number; usd: number | null };
+  const rows = new Map<string, Row>();
+  const get = (provider: string, key: string) => {
+    const id = `${provider}:${key}`;
+    let row = rows.get(id);
+    if (!row) rows.set(id, row = { provider, group: key, input: 0, cachedInput: 0, cacheWrite: 0, output: 0, reasoning: 0, total: 0, usd: provider === 'claude' ? 0 : null });
+    return row;
+  };
+  if (args.opts.provider === 'all') for (const [key, t] of group(attribute(claude), args.by, prices)) {
+    Object.assign(get('claude', key), { input: t.input, cachedInput: t.cacheRead, cacheWrite: t.cacheWrite, output: t.output, total: t.total, usd: t.usd });
+  }
+  for (const r of other) {
+    if (args.opts.provider !== 'all' && args.opts.provider !== r.provider) continue;
+    const key = args.by === 'repo' ? r.repo ?? UNATTRIBUTED : args.by === 'day' ? localDay(r.ts) : r.model;
+    const row = get(r.provider, key);
+    for (const k of ['input', 'cachedInput', 'cacheWrite', 'output', 'reasoning'] as const) row[k] += r.usage[k];
+    row.total += otherTokens(r.usage);
+  }
+  const sorted = [...rows.values()].sort((a, b) => args.by === 'day' ? a.group.localeCompare(b.group) : b.total - a.total);
+  if (args.json) return console.log(JSON.stringify(sorted, null, 2));
+  console.log(table([['provider', args.by, 'input', 'cached input', 'cache write', 'output', 'reasoning', 'total', 'API $'],
+    ...sorted.map(r => [r.provider, args.by === 'repo' ? path.basename(r.group) : r.group, fmt(r.input), fmt(r.cachedInput), fmt(r.cacheWrite), fmt(r.output), fmt(r.reasoning), fmt(r.total), r.usd === null ? '—' : `$${r.usd.toFixed(2)}`])]));
+}
+
+function describeOtherLimits(samples: LimitSample[]) {
+  const sample = samples[0];
+  if (!sample) return;
+  for (const name of ['primary', 'secondary'] as const) {
+    const w = sample[name];
+    if (!w) continue;
+    console.log(`Codex ${name}: ${w.usedPercent}% used · ${w.windowMinutes == null ? '—' : w.windowMinutes % 1440 === 0 ? `${w.windowMinutes / 1440}d` : w.windowMinutes % 60 === 0 ? `${w.windowMinutes / 60}h` : `${w.windowMinutes}m`} window · reset ${w.resetsAt === null ? '—' : localTime(w.resetsAt)}${w.resetsAt !== null && w.resetsAt <= Date.now() ? ' (expired)' : ''}`);
+  }
 }
 
 function describeWindow(name: string, w: WindowStatus | null, cfg: Config, now: number) {
@@ -249,11 +297,11 @@ function itemLabel(key: string, title: string): string {
   return key.startsWith('~') ? short : `{${key}} ${short}`;
 }
 
-function cmdRoadmap(args: Args, records: UsageRecord[], prices: PriceTable, cfg: Config) {
+function cmdRoadmap(args: Args, records: UsageRecord[], prices: PriceTable, cfg: Config, other: OtherRecord[]) {
   // Projects: the paths given, else every project seen in the logs (plus cwd) that has a ROADMAP.md.
   const roots = args.positional.length
     ? args.positional.map((p) => repoRootOfPath(path.resolve(p)) ?? path.resolve(p))
-    : discoverRoadmapRoots(records);
+    : [...new Set([...discoverRoadmapRoots(records), ...other.flatMap(r => r.repo && existsSync(path.join(r.repo, ROADMAP_FILE)) ? [r.repo] : [])])];
   if (!roots.length) {
     console.log(`No ${ROADMAP_FILE} found. Run \`scopeburn init\` in a project, or pass a path: scopeburn roadmap <repo>`);
     return;
@@ -264,6 +312,8 @@ function cmdRoadmap(args: Args, records: UsageRecord[], prices: PriceTable, cfg:
 
   const out: Record<string, unknown> = {};
   for (const { root, snaps, sum, tl, costs, proj, lastActive: last } of projects) {
+    const ai = otherItemCosts(root, other, tl);
+    const aiTokens = (key: string) => ({ claude: costs.byItem.get(key)?.tokens ?? 0, codex: ai.codex.byItem.get(key)?.tokens ?? 0, agy: ai.agy.byItem.get(key)?.tokens ?? 0 });
     const pts = burnup(snaps);
     if (args.json) {
       out[root] = {
@@ -272,6 +322,7 @@ function cmdRoadmap(args: Args, records: UsageRecord[], prices: PriceTable, cfg:
         lastActivity: last,
         costs: { byItem: Object.fromEntries(costs.byItem), outside: costs.outside, total: costs.total, taggedCommits: costs.taggedCommits },
         projection: proj,
+        aiTokens: Object.fromEntries(tl.map(t => [t.item.key, aiTokens(t.item.key)])),
       };
       continue;
     }
@@ -305,7 +356,12 @@ function cmdRoadmap(args: Args, records: UsageRecord[], prices: PriceTable, cfg:
       );
       const top = [...costs.byItem].sort((a, b) => b[1].usd - a[1].usd).slice(0, args.opts.items ? 1000 : 5);
       const titles = new Map(tl.map((t) => [t.item.key, t.item.title]));
-      for (const [k, s] of top) console.log(`    ${money(s.usd, cfg).padStart(8)}  ${itemLabel(k, titles.get(k) ?? '')}`);
+      if (!args.opts.items) for (const [k, s] of top) console.log(`    ${money(s.usd, cfg).padStart(8)}  ${itemLabel(k, titles.get(k) ?? '')}`);
+    }
+    if (args.opts.items) for (const t of tl) {
+      const tok = aiTokens(t.item.key), total = tok.claude + tok.codex + tok.agy;
+      const bar = Object.entries(tok).filter(([, n]) => n > 0).map(([p, n]) => `${p} ${'█'.repeat(total ? Math.round(n / total * 20) : 0)} ${total ? (n / total * 100).toFixed(1) : '0'}% (${fmt(n)})`).join(' · ');
+      console.log(`    ${money(costs.byItem.get(t.item.key)?.usd ?? 0, cfg).padStart(8)}  ${itemLabel(t.item.key, t.item.title)}  ${bar}`);
     }
     if (proj && proj.remainingPoints > 0) {
       const basis = proj.basis === 'project' ? `this project's ${proj.basedOnItems} finished items` : 'finished items across all projects';
@@ -326,6 +382,8 @@ function cmdRoadmap(args: Args, records: UsageRecord[], prices: PriceTable, cfg:
 const HELP = `scopeburn: roadmap burn-up meets Claude Code spend (all local, no network)
 
   usage      [--days N | --since D --until D] [--by repo|day|model] [--local-only] [--json]
+             [--provider claude|codex|agy|all]  default: claude; other AIs are not priced
+  record     -- <command...>                   run a command and save numeric token usage
   roadmap    [repo...] [--items] [--json]        burn-up, waiting items, spend per item, cost to finish
   limits     [--local-only] [--json]             5-hour / weekly windows, cap estimate, time to cap
   report     [--out file] [--open] [--redact]    interactive dashboard (one HTML file)
@@ -339,6 +397,12 @@ const HELP = `scopeburn: roadmap burn-up meets Claude Code spend (all local, no 
   doctor                                         parser and attribution diagnostics`;
 
 async function main() {
+  const raw = process.argv.slice(2);
+  if (raw[0] === 'record') {
+    if (raw[1] !== '--') throw new Error('usage: scopeburn record -- <command...>');
+    process.exitCode = await recordCommand(raw.slice(2));
+    return;
+  }
   const args = parseArgs(process.argv.slice(2));
   // The status line and the prompt hook fire on their own; they aren't someone choosing to use scopeburn.
   if (args.cmd !== 'statusline' && args.cmd !== 'hook' && args.cmd !== 'help') recordRun(args.cmd);
@@ -391,13 +455,15 @@ async function main() {
 
   const prices = loadPrices();
   const { roots, res } = await loadAll(args);
+  const other = ['usage', 'roadmap', 'report', 'limits'].includes(args.cmd) ? await loadOther(args.noCache) : { records: [], limits: [] };
+  const otherInRange = other.records.filter(r => r.ts >= args.since && r.ts < args.until);
   const inRange = res.records.filter((r) => r.ts >= args.since && r.ts < args.until && (!args.localOnly || r.entrypoint));
 
   if (args.cmd === 'doctor') return cmdDoctor(roots, res, inRange, prices);
-  if (args.cmd === 'usage') return cmdUsage(args, inRange, prices, cfg);
-  if (args.cmd === 'roadmap') return cmdRoadmap(args, res.records, prices, cfg);
+  if (args.cmd === 'usage') return cmdUsage(args, inRange, prices, cfg, otherInRange);
+  if (args.cmd === 'roadmap') return cmdRoadmap(args, res.records, prices, cfg, other.records);
   if (args.cmd === 'report') {
-    let data = buildReportData(res.records, prices, cfg);
+    let data = buildReportData(res.records, prices, cfg, other.records, other.limits);
     if (args.opts.redact) data = redact(data);
     const out = path.resolve(args.opts.out ?? path.join(dataDir(), 'report.html'));
     writeReport(out, data);
@@ -409,7 +475,8 @@ async function main() {
     const port = Number(args.opts.port ?? 4719);
     const url = await serve(async () => {
       const { res: fresh } = await loadAll({ ...args, noCache: false });
-      const d = buildReportData(fresh.records, loadPrices(), loadConfig());
+      const freshOther = await loadOther();
+      const d = buildReportData(fresh.records, loadPrices(), loadConfig(), freshOther.records, freshOther.limits);
       return args.opts.redact ? redact(d) : d;
     }, port);
     console.log(`scopeburn dashboard: ${url}  (localhost only, refreshes every minute; Ctrl+C to stop)`);
@@ -424,10 +491,11 @@ async function main() {
     const now = Date.now();
     const five = windowStatus(ix, samples, 'five', now);
     const week = windowStatus(ix, samples, 'week', now);
-    if (args.json) return console.log(JSON.stringify({ five, week, samples: samples.length }, null, 2));
+    if (args.json) return console.log(JSON.stringify({ five, week, samples: samples.length, otherLimits: other.limits[0] ?? null }, null, 2));
     describeWindow('5-hour', five, cfg, now);
     console.log('');
     describeWindow('Weekly', week, cfg, now);
+    describeOtherLimits(other.limits);
     if (!samples.length) console.log('\nNo calibration samples yet. `scopeburn statusline install` records them automatically (Pro/Max).');
     return;
   }

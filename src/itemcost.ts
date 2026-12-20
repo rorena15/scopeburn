@@ -80,6 +80,17 @@ export function commitWindows(repo: string, known: Map<string, number>): CommitW
 }
 
 export function itemCosts(repo: string, usage: Attributed[], tl: ItemTimeline[], prices: PriceTable): ItemCosts {
+  return itemValues(repo, usage.flatMap(a => {
+    const share = a.shares.find(s => s.repo === repo);
+    if (!share) return [];
+    const u = a.rec.usage;
+    return [{ ts: a.rec.ts, usd: (costOf(prices, a.rec.model, u) ?? 0) * share.weight,
+      tokens: (u.input + u.output + u.cacheRead + u.cacheWrite) * share.weight }];
+  }), tl);
+}
+
+/** Shared attribution rules; callers supply their own monetary/token values. */
+export function itemValues(repo: string, values: (Spend & { ts: number })[], tl: ItemTimeline[]): ItemCosts {
   const points = new Map(tl.map((t) => [t.item.key, t.item.points]));
   const ivs = intervals(tl);
   const windows = commitWindows(repo, points);
@@ -101,15 +112,9 @@ export function itemCosts(repo: string, usage: Attributed[], tl: ItemTimeline[],
     }
   };
 
-  for (const a of usage) {
-    const share = a.shares.find((s) => s.repo === repo);
-    if (!share) continue;
-    const u = a.rec.usage;
-    const usd = (costOf(prices, a.rec.model, u) ?? 0) * share.weight;
-    const tok = (u.input + u.output + u.cacheRead + u.cacheWrite) * share.weight;
+  for (const { ts: t, usd, tokens: tok } of values) {
     total.usd += usd;
     total.tokens += tok;
-    const t = a.rec.ts;
     const win = windows.find((w) => w.from < t && t <= w.to);
     if (win) {
       split(win.keys, usd, tok, true);

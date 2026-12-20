@@ -68,6 +68,8 @@ stage: beta
 | 명령 | 하는 일 |
 |---|---|
 | `usage` | 프로젝트·날짜·모델별 토큰과 API 기준 금액. 같은 세션이면 ccusage와 값이 같습니다. |
+| `usage --provider claude\|codex\|agy\|all` | AI별 토큰 비교 (기본 Claude). Codex·agy는 금액으로 환산하지 않습니다. |
+| `record -- <명령...>` | 출력·종료 코드를 전달하고 숫자 사용량만 저장합니다. 예: `record -- agy --output-format json ...`. |
 | `roadmap [저장소…]` | 범위와 완료, 14일 증가 비율, 대기·진행 중 항목, 항목별 사용액, 끝내는 데 드는 비용 |
 | `limits` | 5시간·주간 구간의 사용액, 소모 속도, 추정 한도와 닿는 시각 |
 | `report` / `serve` | 인터랙티브 대시보드를 HTML 파일 하나로, 또는 `127.0.0.1`에서 실시간으로 |
