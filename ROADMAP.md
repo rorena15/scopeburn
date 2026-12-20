@@ -38,6 +38,8 @@ stage: beta
 - [-] {sl.vscache} VS Code용: ~/.claude.json cachedUsageUtilization 읽기 ~S @decided(2026-12-20) @cut(2026-12-20) — 캐시가 94분째 5h 0%·주간 0%인데 화면은 45%·5%, 믿을 수 없음
 - [-] {sl.oauth} 로그인 토큰으로 /api/oauth/usage 직접 호출 ~S @decided(2026-12-20) @cut(2026-12-20) — 약관이 제3자의 토큰 수집·중개를 금지, 사용자 동의로 해결 안 됨
 - [ ] {sl.live} VS Code용 실시간 한도: 동의 후 켜면 프롬프트 때 30분에 한 번 공식 claude -p로 한도 받아 기록 (docs/한도_실시간_설계.md) ~M @decided(2026-12-20) @start(2026-12-20)
+- [ ] {lim.units} 로드맵을 한도 단위로: 항목·남은 작업을 주간 한도 %로 환산, 이번 주 남은 한도에 들어가는 항목 표시 ~M @decided(2026-12-20)
+- [ ] {lim.handoff} Claude 한도가 높고 Codex 여유 있으면 다른 AI로 넘기기 알림 ~S @decided(2026-12-20)
 
 ## 다음에 묶을 것 (리뷰 낮은 심각도, 2026-12-20)
 - [ ] {multi.polish} Claude 기록에도 worktree·aliases 적용, bare 저장소 worktree, Codex 세션 키 충돌, usage --provider JSON 반올림 ~S @decided(2026-12-20)
