@@ -1,5 +1,5 @@
 // Hooks read only a bounded calibration tail and the numeric Codex summary.
-import { closeSync, fstatSync, mkdirSync, openSync, readSync, readFileSync, readdirSync, statSync, unlinkSync } from 'node:fs';
+import { closeSync, fstatSync, mkdirSync, openSync, readSync, readFileSync, readdirSync, unlinkSync } from 'node:fs';
 import * as path from 'node:path';
 import { dataDir } from './cache.ts';
 import { loadConfig } from './config.ts';
@@ -52,9 +52,10 @@ export function handoffContext(): string | null {
     if (!hint) return null;
     const dir = path.join(dataDir(), 'handoff');
     mkdirSync(dir, { recursive: true });
-    for (const name of readdirSync(dir)) if (/^\d+-(80|90|95)\.flag$/.test(name)) {
-      const file = path.join(dir, name);
-      try { if (Date.now() - statSync(file).mtimeMs > 86400000) unlinkSync(file); } catch {}
+    // A flag lives as long as its window: drop it only once that window has reset (a weekly window spans days).
+    for (const name of readdirSync(dir)) {
+      const m = /^(\d+)-(80|90|95)\.flag$/.exec(name);
+      if (m && Number(m[1]) <= Date.now()) try { unlinkSync(path.join(dir, name)); } catch {}
     }
     const fd = openSync(path.join(dir, `${hint.key}.flag`), 'wx');
     closeSync(fd);

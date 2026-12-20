@@ -1304,7 +1304,7 @@ function weeklyProjection(tl, proj, weekly) {
 }
 
 // src/handoff.ts
-import { closeSync, fstatSync, mkdirSync as mkdirSync4, openSync, readSync, readFileSync as readFileSync6, readdirSync as readdirSync3, statSync as statSync3, unlinkSync } from "node:fs";
+import { closeSync, fstatSync, mkdirSync as mkdirSync4, openSync, readSync, readFileSync as readFileSync6, readdirSync as readdirSync3, unlinkSync } from "node:fs";
 import * as path10 from "node:path";
 function calibrationTail() {
   let fd;
@@ -1362,10 +1362,10 @@ function handoffContext() {
     if (!hint) return null;
     const dir = path10.join(dataDir(), "handoff");
     mkdirSync4(dir, { recursive: true });
-    for (const name of readdirSync3(dir)) if (/^\d+-(80|90|95)\.flag$/.test(name)) {
-      const file3 = path10.join(dir, name);
-      try {
-        if (Date.now() - statSync3(file3).mtimeMs > 864e5) unlinkSync(file3);
+    for (const name of readdirSync3(dir)) {
+      const m = /^(\d+)-(80|90|95)\.flag$/.exec(name);
+      if (m && Number(m[1]) <= Date.now()) try {
+        unlinkSync(path10.join(dir, name));
       } catch {
       }
     }
@@ -1379,7 +1379,7 @@ function handoffContext() {
 
 // src/sources/codex.ts
 import { createReadStream as createReadStream2 } from "node:fs";
-import { mkdirSync as mkdirSync5, readdirSync as readdirSync4, readFileSync as readFileSync7, renameSync as renameSync4, statSync as statSync4, writeFileSync as writeFileSync4 } from "node:fs";
+import { mkdirSync as mkdirSync5, readdirSync as readdirSync4, readFileSync as readFileSync7, renameSync as renameSync4, statSync as statSync3, writeFileSync as writeFileSync4 } from "node:fs";
 import * as os5 from "node:os";
 import * as path11 from "node:path";
 import { createInterface as createInterface2 } from "node:readline";
@@ -1404,7 +1404,7 @@ function otherRepo(cwd, aliases = {}) {
 function mainRepo(root) {
   try {
     const git2 = path11.join(root, ".git");
-    if (statSync4(git2).isFile()) {
+    if (statSync3(git2).isFile()) {
       const m = /^gitdir:\s*(.+)\s*$/m.exec(readFileSync7(git2, "utf8"));
       if (m) {
         const dir = path11.resolve(root, m[1].trim());
@@ -1507,7 +1507,7 @@ async function loadCodex(files = codexFiles(), noCache = false, aliases = loadCo
   let reparsed = 0;
   for (const f of files) {
     try {
-      const st = statSync4(f), prev = old[f];
+      const st = statSync3(f), prev = old[f];
       next[f] = prev && prev.size === st.size && prev.mtimeMs === st.mtimeMs ? prev : { ...await parseCodexFile(f, aliases), size: st.size, mtimeMs: st.mtimeMs };
       if (next[f] !== prev) reparsed++;
     } catch {
@@ -1551,7 +1551,7 @@ async function refreshCodexLimits(now = Date.now()) {
   try {
     for (const e of readdirSync4(base, { withFileTypes: true })) {
       const file3 = path11.join(base, e.name);
-      if (e.isFile() && /^rollout-.*\.jsonl$/.test(e.name) && statSync4(file3).mtimeMs >= now - 2 * 864e5) files.add(file3);
+      if (e.isFile() && /^rollout-.*\.jsonl$/.test(e.name) && statSync3(file3).mtimeMs >= now - 2 * 864e5) files.add(file3);
     }
   } catch {
   }
@@ -1565,7 +1565,7 @@ async function refreshCodexLimits(now = Date.now()) {
 
 // src/sources/record.ts
 import { spawn as spawn2 } from "node:child_process";
-import { appendFileSync as appendFileSync2, existsSync as existsSync7, mkdirSync as mkdirSync6, readFileSync as readFileSync8, statSync as statSync5 } from "node:fs";
+import { appendFileSync as appendFileSync2, existsSync as existsSync7, mkdirSync as mkdirSync6, readFileSync as readFileSync8, statSync as statSync4 } from "node:fs";
 import * as path12 from "node:path";
 var names = {
   input: ["promptTokenCount", "prompt_tokens", "input_tokens", "inputTokens"],
@@ -1623,7 +1623,7 @@ function executableOnWindows(command, absolutePathOnly = false) {
   const extensions = path12.extname(command) ? [""] : (process.env.PATHEXT ?? ".COM;.EXE;.BAT;.CMD").split(";");
   for (const dir of dirs.filter((dir2) => !absolutePathOnly || path12.isAbsolute(dir2))) for (const ext of extensions) {
     const candidate = path12.resolve(dir, command + ext.toLowerCase());
-    if (existsSync7(candidate) && statSync5(candidate).isFile()) return candidate;
+    if (existsSync7(candidate) && statSync4(candidate).isFile()) return candidate;
   }
   return command;
 }
@@ -2146,6 +2146,7 @@ function promptContext(prompt, cwd) {
   ].join(" ");
 }
 async function promptHookMain() {
+  if (process.env.SCOPEBURN_PROBE !== void 0) return;
   try {
     let raw = "";
     process.stdin.setEncoding("utf8");
@@ -2302,7 +2303,7 @@ function selfUse(weeks = 4, now = Date.now()) {
 
 // src/live-limits.ts
 import { spawn as spawn4 } from "node:child_process";
-import { closeSync as closeSync2, copyFileSync as copyFileSync2, existsSync as existsSync13, mkdirSync as mkdirSync10, openSync as openSync2, readFileSync as readFileSync13, statSync as statSync6, unlinkSync as unlinkSync2 } from "node:fs";
+import { accessSync, constants as fsConstants, closeSync as closeSync2, copyFileSync as copyFileSync2, existsSync as existsSync13, mkdirSync as mkdirSync10, openSync as openSync2, readFileSync as readFileSync13, statSync as statSync5, unlinkSync as unlinkSync2 } from "node:fs";
 import * as path19 from "node:path";
 import { createInterface as createInterface3 } from "node:readline/promises";
 import { createInterface as lines } from "node:readline";
@@ -2381,7 +2382,7 @@ async function liveHookMain() {
     if (now - (readState().lastAttempt ?? 0) < 30 * 6e4) return;
     mkdirSync10(dataDir(), { recursive: true });
     try {
-      if (now - statSync6(lockFile()).mtimeMs > 2 * 6e4) unlinkSync2(lockFile());
+      if (now - statSync5(lockFile()).mtimeMs > 2 * 6e4) unlinkSync2(lockFile());
     } catch {
     }
     let fd;
@@ -2413,7 +2414,10 @@ function claudeExecutable() {
     if (!path19.isAbsolute(dir)) continue;
     const candidate = path19.join(dir, "claude");
     try {
-      if (statSync6(candidate).isFile()) return candidate;
+      if (statSync5(candidate).isFile()) {
+        accessSync(candidate, fsConstants.X_OK);
+        return candidate;
+      }
     } catch {
     }
   }
@@ -2421,7 +2425,7 @@ function claudeExecutable() {
 }
 function readWindow2(w) {
   if (typeof w?.utilization !== "number" || !Number.isFinite(w.utilization) || w.utilization < 0 || w.utilization > 1) return null;
-  return { pct: w.utilization * 100, resetsAt: toEpochMs(w.resetsAt) };
+  return { pct: Math.round(w.utilization * 1e3) / 10, resetsAt: toEpochMs(w.resetsAt) };
 }
 async function limitsProbe(timeoutMs = 9e4) {
   try {
@@ -2813,7 +2817,7 @@ function cmdRoadmap(args, records, prices, cfg, other) {
       const fits = new Set(weeklyProj.fitsThisWeek);
       const label = (t) => `{${t.item.key}} ~${t.item.size}`;
       const fitText = open.filter((t) => fits.has(t.item.key)).map(label).join(", ") || (open.length ? `none (first open item \u2248 ${(open[0].item.points * weeklyProj.usdPerPoint / weekly.capUsd * 100).toFixed(1)}% of a week)` : "none");
-      const reset = weekly.resetsAt ? new Date(weekly.resetsAt).toLocaleString("en-US", { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }) : "unknown";
+      const reset = weekly.resetsAt ? new Date(weekly.resetsAt).toLocaleString("en-US", { weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : "unknown";
       console.log(`  this week: \u2248 ${weekly.remainingPct.toFixed(1)}% left (resets ${reset}) \u2014 fits: ${fitText}; next week: ${open.filter((t) => !fits.has(t.item.key)).map(label).join(", ") || "none"}${rough}`);
     }
     const noId = sum.warnings.filter((w) => w.includes("no {ID}")).length;

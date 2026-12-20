@@ -14,7 +14,7 @@ after(() => rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDel
 const cli = path.join(tmp, 'build', 'scopeburn.mjs');
 buildSync({ entryPoints: [path.join(root, 'src/cli.ts')], bundle: true, platform: 'node', format: 'esm', target: 'node18', loader: { '.html': 'text', '.md': 'text' }, outfile: cli });
 const event = { type: 'rate_limit_event', rate_limit_info: { unifiedWindows: {
-  five_hour: { utilization: 0.48, resetsAt: 1797760800 }, seven_day: { utilization: 0.05, resetsAt: 1798333200 },
+  five_hour: { utilization: 0.29, resetsAt: 1797760800 }, seven_day: { utilization: 0.56, resetsAt: 1798333200 },
 } }, session_id: '00000000-0000-0000-0000-000000000002' };
 
 function fixture() {
@@ -150,8 +150,8 @@ test('probe saves server windows and uses the exact args, isolated cwd and recur
   const sample = f.json(f.sampleFile);
   assert.equal(sample.source, 'probe');
   assert.equal(sample.session, event.session_id);
-  assert.deepEqual(sample.five, { pct: 48, resetsAt: 1797760800000 });
-  assert.deepEqual(sample.week, { pct: 5, resetsAt: 1798333200000 });
+  assert.deepEqual(sample.five, { pct: 29, resetsAt: 1797760800000 }); // 0.29 * 100 is 28.999999999999996 unrounded
+  assert.deepEqual(sample.week, { pct: 56, resetsAt: 1798333200000 });
   assert.deepEqual(f.json(capture), { args: ['-p', '--model', 'haiku', '--output-format', 'stream-json', '--verbose', '--max-turns', '1', '--no-session-persistence', 'Reply with the single word: ok'], cwd: f.home, probe: '1' });
   assert.equal(f.json(f.stateFile).lastResult, 'ok');
   assert.ok(f.json(f.stateFile).lastResultAt > 0);

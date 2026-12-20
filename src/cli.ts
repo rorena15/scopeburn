@@ -386,7 +386,7 @@ function cmdRoadmap(args: Args, records: UsageRecord[], prices: PriceTable, cfg:
       const label = (t: typeof open[number]) => `{${t.item.key}} ~${t.item.size}`;
       const fitText = open.filter(t => fits.has(t.item.key)).map(label).join(', ') || (open.length
         ? `none (first open item ≈ ${(open[0].item.points * weeklyProj.usdPerPoint / weekly.capUsd * 100).toFixed(1)}% of a week)` : 'none');
-      const reset = weekly.resetsAt ? new Date(weekly.resetsAt).toLocaleString('en-US', { weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) : 'unknown';
+      const reset = weekly.resetsAt ? new Date(weekly.resetsAt).toLocaleString('en-US', { weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : 'unknown';
       console.log(`  this week: ≈ ${weekly.remainingPct.toFixed(1)}% left (resets ${reset}) — fits: ${fitText}; next week: ${open.filter(t => !fits.has(t.item.key)).map(label).join(', ') || 'none'}${rough}`);
     }
     const noId = sum.warnings.filter((w) => w.includes('no {ID}')).length;

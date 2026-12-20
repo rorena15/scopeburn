@@ -52,8 +52,8 @@
     {
       "name": "utilization not x100",
       "file": "src/live-limits.ts",
-      "from": "pct: w.utilization * 100",
-      "to": "pct: w.utilization",
+      "from": "pct: Math.round(w.utilization * 1000) / 10",
+      "to": "pct: Math.round(w.utilization * 1000) / 1000",
       "tests": [
         "test/live-limits.test.ts"
       ]
@@ -145,6 +145,15 @@
       "file": "src/live-limits.ts",
       "from": "}, timeoutMs);",
       "to": "}, timeoutMs * 1000);",
+      "tests": [
+        "test/live-limits.test.ts"
+      ]
+    },
+    {
+      "name": "review: pct not rounded",
+      "file": "src/live-limits.ts",
+      "from": "pct: Math.round(w.utilization * 1000) / 10",
+      "to": "pct: w.utilization * 100",
       "tests": [
         "test/live-limits.test.ts"
       ]

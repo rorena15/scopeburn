@@ -50,6 +50,7 @@ export function promptContext(prompt: string, cwd: string): string | null {
 }
 
 export async function promptHookMain() {
+  if (process.env.SCOPEBURN_PROBE !== undefined) return; // the live-limits probe's own claude run
   try {
     let raw = '';
     process.stdin.setEncoding('utf8');

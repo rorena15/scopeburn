@@ -123,6 +123,24 @@
       "tests": [
         "test/limit-utilization.test.ts"
       ]
+    },
+    {
+      "name": "review: flags expire after a day instead of at window reset",
+      "file": "src/handoff.ts",
+      "from": "if (m && Number(m[1]) <= Date.now())",
+      "to": "if (m)",
+      "tests": [
+        "test/limit-utilization.test.ts"
+      ]
+    },
+    {
+      "name": "review: prompt hook runs inside the probe",
+      "file": "src/hook.ts",
+      "from": "  if (process.env.SCOPEBURN_PROBE !== undefined) return; // the live-limits probe's own claude run\n",
+      "to": "",
+      "tests": [
+        "test/limit-utilization.test.ts"
+      ]
     }
   ]
 }

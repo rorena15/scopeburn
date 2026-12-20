@@ -271,5 +271,18 @@ test('hand-off hint stays silent inside the probe\'s own claude run', () => {
   f.hints();
   (f.env as Record<string, string | undefined>).SCOPEBURN_PROBE = '1';
   assert.equal(f.run(['hook', 'live']), '');
-  assert.equal(f.run(['hook', 'prompt'], JSON.stringify({ prompt: 'hi', cwd: f.dir })), '');
+  writeFileSync(path.join(f.dir, 'ROADMAP.md'), '- [ ] {a} A ~S\n');
+  assert.equal(f.run(['hook', 'prompt'], JSON.stringify({ prompt: 'plan the roadmap', cwd: f.dir })), ''); // no roadmap note either
+});
+
+test('a weekly hand-off flag survives past a day while its window is still open', () => {
+  const f = fixture();
+  f.hints();
+  const week = { ...claude(), five: null, week: { pct: 92, resetsAt: now + 4 * 86400000 } };
+  writeFileSync(path.join(f.home, 'calibration.jsonl'), JSON.stringify(week) + '\n');
+  assert.match(f.run(['hook', 'live']), /weekly limit at 92%/);
+  const flag = path.join(f.home, 'handoff', `${week.week.resetsAt}-90.flag`);
+  const old = new Date(now - 2 * 86400000);
+  utimesSync(flag, old, old);
+  assert.equal(f.run(['hook', 'live']), '');
 });

@@ -1,6 +1,6 @@
 // Opt-in quota sampling through the user's CLI; never read credentials or call an API.
 import { spawn } from 'node:child_process';
-import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { accessSync, constants as fsConstants, closeSync, copyFileSync, existsSync, mkdirSync, openSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { createInterface as lines } from 'node:readline';
@@ -108,14 +108,14 @@ function claudeExecutable(): string | null {
   for (const dir of (process.env.PATH ?? '').split(path.delimiter).filter(Boolean)) {
     if (!path.isAbsolute(dir)) continue;
     const candidate = path.join(dir, 'claude');
-    try { if (statSync(candidate).isFile()) return candidate; } catch {}
+    try { if (statSync(candidate).isFile()) { accessSync(candidate, fsConstants.X_OK); return candidate; } } catch {}
   }
   return null;
 }
 
 function readWindow(w: any): Window | null {
   if (typeof w?.utilization !== 'number' || !Number.isFinite(w.utilization) || w.utilization < 0 || w.utilization > 1) return null;
-  return { pct: w.utilization * 100, resetsAt: toEpochMs(w.resetsAt) };
+  return { pct: Math.round(w.utilization * 1000) / 10, resetsAt: toEpochMs(w.resetsAt) };
 }
 
 /** timeoutMs is injectable for tests; the CLI always uses 90 seconds. */
