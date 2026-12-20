@@ -12,8 +12,8 @@ stage: beta
 
 ## v0.2 — 배포 마무리 (설계안 7단계 남은 것)
 - [x] {rel.mkt} 플러그인 마켓플레이스 파일, 플러그인 훅용 CLI 번들 커밋 ~S @decided(2026-12-20) @start(2026-12-20) @done(2026-12-20)
-- [ ] {rel.ci} Windows·macOS·Linux CI + npm pack 스모크 시험 ~S @decided(2026-12-20) @start(2026-12-20)
-- [ ] {rel.price} 단가 주간 점검, 바뀌면 PR 자동 ~M @decided(2026-12-20) @start(2026-12-20)
+- [x] {rel.ci} Windows·macOS·Linux CI + npm pack 스모크 시험 ~S @decided(2026-12-20) @start(2026-12-20) @done(2026-12-20)
+- [x] {rel.price} 단가 주간 점검, 바뀌면 PR 자동 ~M @decided(2026-12-20) @start(2026-12-20) @done(2026-12-20)
 - [x] {rel.readme} README 한국어판, 대시보드 화면 ~S @decided(2026-12-20) @start(2026-12-20) @done(2026-12-20)
 - [x] {rel.notes} 태그 배포 때 GitHub Release 노트 자동 ~S @decided(2026-12-20) @start(2026-12-20) @done(2026-12-20)
 

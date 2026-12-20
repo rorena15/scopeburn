@@ -410,7 +410,7 @@ import * as path6 from "node:path";
 // data/prices.json
 var prices_default = {
   source: "https://platform.claude.com/docs/en/about-claude/pricing",
-  checked: "2026-10-10",
+  checked: "2026-12-20",
   unit: "USD per million tokens",
   webSearchPerRequest: 0.01,
   usGeoMultiplier: 1.1,
@@ -432,16 +432,11 @@ var prices_default = {
     "claude-sonnet-4-6": { input: 3, output: 15, write5m: 3.75, write1h: 6, read: 0.3 },
     "claude-sonnet-4-5": { input: 3, output: 15, write5m: 3.75, write1h: 6, read: 0.3 },
     "claude-sonnet-4": { input: 3, output: 15, write5m: 3.75, write1h: 6, read: 0.3 },
-    "claude-haiku-5-5": {
-      input: 0.1,
-      output: 0.5,
-      write5m: 0.125,
-      write1h: 0.2,
-      read: 0.01,
-      longPrompt: { overTokens: 1e5, input: 0.5, output: 2.5, write5m: 0.625, write1h: 1, read: 0.05 }
-    },
+    "claude-haiku-5-5": { input: 0.1, output: 0.5, write5m: 0.125, write1h: 0.2, read: 0.01, longPrompt: { overTokens: 1e5, input: 0.5, output: 2.5, write5m: 0.625, write1h: 1, read: 0.05 } },
     "claude-haiku-4-5": { input: 1, output: 5, write5m: 1.25, write1h: 2, read: 0.1 },
-    "claude-3-5-haiku": { input: 0.8, output: 4, write5m: 1, write1h: 1.6, read: 0.08 }
+    "claude-3-5-haiku": { input: 0.8, output: 4, write5m: 1, write1h: 1.6, read: 0.08 },
+    "claude-fable-5-2": { input: 8, output: 40, write5m: 10, write1h: 16, read: 0.2 },
+    "claude-mythos-5-2": { input: 8, output: 40, write5m: 10, write1h: 16, read: 0.2 }
   }
 };
 

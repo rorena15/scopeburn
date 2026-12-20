@@ -1,0 +1,51 @@
+name: prices
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+concurrency:
+  group: prices-auto
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check pricing page
+        id: prices
+        shell: bash
+        run: |
+          set +e
+          node scripts/check-prices.mjs
+          status=$?
+          set -e
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          if [ "$status" != 0 ] && [ "$status" != 2 ]; then exit "$status"; fi
+          if [ "$status" = 0 ]; then cp "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/prices-summary.md"; fi
+      - uses: peter-evans/create-pull-request@v7
+        if: steps.prices.outputs.changed == 'true'
+        with:
+          branch: prices/auto
+          title: Update model prices (auto)
+          commit-message: Update model prices (auto)
+          body-path: ${{ runner.temp }}/prices-summary.md
+          add-paths: data/prices.json
+      - name: Report parse failure once
+        if: steps.prices.outputs.status == '2'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          title='Price check could not parse the pricing page'
+          count=$(gh issue list --state open --search "in:title $title" --json title --jq "[.[] | select(.title == \"$title\")] | length")
+          if [ "$count" = 0 ]; then
+            gh issue create --title "$title" --body "The weekly check returned parse-failed. Review the pricing page and parser; prices.json was not changed. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          fi

@@ -1,0 +1,2 @@
+{"type":"user","sessionId":"s1","message":{"content":"Synthetic smoke test"}}
+{"type":"assistant","sessionId":"s1","requestId":"req-smoke-1","entrypoint":"cli","message":{"id":"msg-smoke-1","model":"claude-sonnet-4-5","content":[],"usage":{"input_tokens":123,"output_tokens":45,"cache_read_input_tokens":10,"cache_creation_input_tokens":20,"cache_creation":{"ephemeral_5m_input_tokens":20,"ephemeral_1h_input_tokens":0}}}}
