@@ -250,3 +250,26 @@ test('limits hint repeats independently of hook flags, dashboard receives the sa
   f.run(['config', '--handoff-hint', 'off']);
   assert.ok(!f.run(['limits']).includes('Codex has room'));
 });
+
+test('fits stop at the first item that does not fit, even if a later one would', () => {
+  const roadmap = parseRoadmap('- [ ] {big} Big ~L\n- [ ] {small} Small ~S\n');
+  const tl = timelines([{ ts: now, source: 'working-tree', commit: null, roadmap }]);
+  const proj = { remainingPoints: 1, usdPerPoint: 10, basis: 'project' as const, basedOnItems: 5, usd: 10 };
+  const week = { capUsd: 100, capSamples: 2, remainingPct: 15, resetsAt: now + 3600000 };
+  assert.deepEqual(weeklyProjection(tl, proj, week)?.fitsThisWeek, []);
+});
+
+test('remaining weekly budget prefers the reported percentage over local spend', () => {
+  // 10 spent before the 40% sample (cap 25), 10 more after it: local spend says 80% used, the report says 40%.
+  const ix = { ts: [now - 1000, now - 50], cum: [0, 10, 20] };
+  const sample = { ...claude(), ts: now - 100, week: { pct: 40, resetsAt: now + 86400000 } };
+  assert.equal(weeklyBudget(ix, [sample], now)?.remainingPct, 60);
+});
+
+test('hand-off hint stays silent inside the probe\'s own claude run', () => {
+  const f = fixture();
+  f.hints();
+  (f.env as Record<string, string | undefined>).SCOPEBURN_PROBE = '1';
+  assert.equal(f.run(['hook', 'live']), '');
+  assert.equal(f.run(['hook', 'prompt'], JSON.stringify({ prompt: 'hi', cwd: f.dir })), '');
+});
