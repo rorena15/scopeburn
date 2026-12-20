@@ -13,6 +13,7 @@ Plenty of tools count your tokens. scopeburn ties them to your progress. For eac
 
 Everything runs locally. scopeburn reads Claude Code's own logs (`~/.claude/projects`) and your `ROADMAP.md` files.
 It makes **no network requests** and sends no telemetry.
+If you explicitly enable live limits (off by default), your own `claude` CLI sends one short Haiku message to Anthropic, using a small amount of quota, at most once every 30 minutes when you send prompts. scopeburn never reads login tokens.
 
 ![scopeburn dashboard: spend, remaining scope, 5-hour window, project burn-ups](docs/img/dashboard-overview.png)
 
@@ -74,6 +75,8 @@ stage: beta
 | `record -- <command...>` | Forward command output and exit code; save numeric usage only, e.g. `record -- agy --output-format json ...`. |
 | `roadmap [repo…]` | Scope vs done, the 14-day growth ratio, waiting and in-progress items, spend per item, cost to finish |
 | `limits` | 5-hour and weekly windows: spend, burn rate, estimated cap and when you'll hit it |
+| `limits --live` | Refresh limits once through your CLI if live limits are enabled (ignores the 30-minute interval), then show limits |
+| `config --live-limits on\|off` | Enable/disable background quota checks, including in VS Code. Requires explicit consent; non-interactive use also requires `--yes`. Disabling removes the hook and consent. |
 | `report` / `serve` | Interactive dashboard as a single HTML file, or live on `127.0.0.1` |
 | `init` | `ROADMAP.md` template |
 | `calibrate <5h%> [week%]` | Record what `/usage` shows, to estimate your plan's cap |

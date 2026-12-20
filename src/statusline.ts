@@ -20,7 +20,7 @@ export interface Sample {
   session: string | null;
   five: Window | null;
   week: Window | null;
-  source: 'statusline' | 'manual';
+  source: 'statusline' | 'manual' | 'probe';
 }
 
 export const samplesFile = () => path.join(dataDir(), 'calibration.jsonl');
@@ -131,7 +131,7 @@ export async function statuslineMain() {
 
 // ---- install / uninstall into Claude Code settings ----
 
-function settingsPath(): string {
+export function settingsPath(): string {
   const base = process.env.CLAUDE_CONFIG_DIR?.split(path.delimiter).find(Boolean) ?? path.join(os.homedir(), '.claude');
   return path.join(base, 'settings.json');
 }
@@ -162,7 +162,11 @@ export function refreshStableCli() {
   try {
     const src = path.resolve(process.argv[1]);
     const dst = stableCli();
-    if (src === dst || !existsSync(dst) || !statuslineInstalled()) return;
+    if (src === dst || !existsSync(dst)) return;
+    const settings = JSON.parse(readFileSync(settingsPath(), 'utf8'));
+    const liveInstalled = settings.hooks?.UserPromptSubmit?.some((g: any) =>
+      g.hooks?.some((h: any) => typeof h.command === 'string' && h.command.includes(dst) && /hook live$/.test(h.command)));
+    if (!statuslineInstalled() && !liveInstalled) return;
     if (readFileSync(src).equals(readFileSync(dst))) return;
     copyFileSync(src, dst);
   } catch {} // never fail a command because of this

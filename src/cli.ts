@@ -19,6 +19,7 @@ import { appendSample, installStatusline, readSamples, refreshStableCli, statusl
 import { recordCommand } from './sources/record.ts';
 import { loadOther, otherItemCosts } from './sources/other.ts';
 import { otherTokens, type OtherRecord, type LimitSample } from './sources/codex.ts';
+import { installLiveHook, liveConsent, liveEnabled, liveHookMain, limitsProbe, uninstallLiveHook } from './live-limits.ts';
 
 interface Args {
   cmd: string;
@@ -62,7 +63,7 @@ function parseArgs(argv: string[]): Args {
     else if (f === '--local-only') a.localOnly = true;
     else if (f === '--items') a.opts.items = '1';
     else if (f === '--open') a.opts.open = '1';
-    else if (f === '--blank' || f === '--print') a.opts[f.slice(2)] = '1';
+    else if (['--blank', '--print', '--yes', '--live'].includes(f)) a.opts[f.slice(2)] = '1';
     else if (f === '--redact') a.opts.redact = '1';
     else if (f === '--out' || f === '--port') a.opts[f.slice(2)] = val();
     else if (f === '--provider') {
@@ -70,7 +71,7 @@ function parseArgs(argv: string[]): Args {
       if (!['claude', 'codex', 'agy', 'all'].includes(provider)) throw new Error('--provider must be claude|codex|agy|all');
       a.opts.provider = provider;
     }
-    else if (['--billing', '--plan', '--fee', '--currency', '--rate', '--statusline', '--record-limits'].includes(f)) a.opts[f.slice(2)] = val();
+    else if (['--billing', '--plan', '--fee', '--currency', '--rate', '--statusline', '--record-limits', '--live-limits'].includes(f)) a.opts[f.slice(2)] = val();
     else throw new Error(`unknown option: ${f}`);
   }
   if (!a.since) {
@@ -385,7 +386,7 @@ const HELP = `scopeburn: roadmap burn-up meets Claude Code spend (all local, no 
              [--provider claude|codex|agy|all]  default: claude; other AIs are not priced
   record     -- <command...>                   run a command and save numeric token usage
   roadmap    [repo...] [--items] [--json]        burn-up, waiting items, spend per item, cost to finish
-  limits     [--local-only] [--json]             5-hour / weekly windows, cap estimate, time to cap
+  limits     [--local-only] [--json] [--live]    5-hour / weekly windows, cap estimate, time to cap
   report     [--out file] [--open] [--redact]    interactive dashboard (one HTML file)
   serve      [--port 4719] [--open] [--redact]   live dashboard on localhost
   init       [repo] [--days 90] [--print] [--blank]  draft a ROADMAP.md from git history and doc to-dos
@@ -393,6 +394,7 @@ const HELP = `scopeburn: roadmap burn-up meets Claude Code spend (all local, no 
   config     [--billing subscription|api] [--plan P] [--fee USD] [--currency C --rate R]
              [--statusline on|off]  install or remove the status line that records 5h/weekly % (Pro/Max)
              [--record-limits on|off]  keep the status line but stop or resume recording
+             [--live-limits on|off] [--yes]  opt in to background CLI quota checks (uses quota)
   statusline install|uninstall                   same as config --statusline on|off
   skill      install|uninstall                   install the /scopeburn Claude Code skill
   hook       install|uninstall                   remind Claude to update ROADMAP.md when you plan, design or decide
@@ -405,6 +407,9 @@ async function main() {
     process.exitCode = await recordCommand(raw.slice(2));
     return;
   }
+  // Handle silent background entry points before telemetry, settings refresh or argument errors.
+  if (raw[0] === 'hook' && raw[1] === 'live') return liveHookMain();
+  if (raw[0] === 'limits-probe') return limitsProbe();
   const args = parseArgs(process.argv.slice(2));
   // The status line and the prompt hook fire on their own; they aren't someone choosing to use scopeburn.
   if (args.cmd !== 'statusline' && args.cmd !== 'hook' && args.cmd !== 'help') recordRun(args.cmd);
@@ -452,12 +457,29 @@ async function main() {
     if (o['record-limits']) cfg.recordLimits = onOff('record-limits', o['record-limits']);
     const sl = o.statusline;
     if (sl) onOff('statusline', sl);
+    const live = o['live-limits'];
+    if (live) {
+      const enabled = onOff('live-limits', live);
+      if (enabled && !await liveConsent(!!o.yes)) { process.exitCode = 1; return; }
+      if (enabled) {
+        installLiveHook();
+        cfg.liveLimits = true;
+        cfg.liveLimitsConsent = { at: new Date().toISOString(), version: 1 };
+      } else {
+        // Revoke permission before editing settings, even if that edit fails.
+        cfg.liveLimits = false;
+        cfg.liveLimitsConsent = null;
+        saveConfig(cfg);
+        uninstallLiveHook();
+      }
+    }
     const rest = Object.keys(o).filter((k) => k !== 'statusline');
     if (rest.length) saveConfig(cfg);
     // install/uninstall edit Claude Code's settings.json and keep their own fields in config.json
     if (sl === 'on') console.error(`scopeburn status line ${installStatusline()}`);
     if (sl === 'off') console.error(uninstallStatusline());
-    return console.log(JSON.stringify({ ...loadConfig(), statusline: statuslineInstalled() ? 'on' : 'off' }, null, 2));
+    const current = loadConfig();
+    return console.log(JSON.stringify({ ...current, liveLimits: liveEnabled() ? 'on' : 'off', statusline: statuslineInstalled() ? 'on' : 'off' }, null, 2));
   }
 
   if (args.cmd === 'calibrate') {
@@ -468,6 +490,10 @@ async function main() {
     return console.log('calibration sample recorded');
   }
 
+  if (args.cmd === 'limits' && args.opts.live) {
+    if (liveEnabled()) await limitsProbe();
+    else console.error('Live limits are off. Enable with: scopeburn config --live-limits on');
+  }
   const prices = loadPrices();
   const { roots, res } = await loadAll(args);
   const other = ['usage', 'roadmap', 'report', 'limits'].includes(args.cmd) ? await loadOther(args.noCache) : { records: [], limits: [] };

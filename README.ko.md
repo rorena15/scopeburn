@@ -13,6 +13,7 @@
 
 모두 내 컴퓨터 안에서 돌아갑니다. Claude Code가 남기는 기록(`~/.claude/projects`)과 `ROADMAP.md` 파일만 읽습니다.
 **네트워크 요청을 하지 않고**, 사용 통계도 보내지 않습니다.
+예외로 실시간 한도 확인을 명시적으로 켜면(기본 꺼짐), 프롬프트를 보낼 때 최대 30분에 한 번 사용자의 `claude` CLI가 Anthropic에 짧은 Haiku 메시지를 보내며 소량의 한도를 씁니다. scopeburn은 로그인 토큰을 읽지 않습니다.
 
 ![scopeburn 대시보드: 사용액, 남은 범위, 5시간 구간, 프로젝트별 번업](docs/img/dashboard-overview-ko.png)
 
@@ -72,6 +73,8 @@ stage: beta
 | `record -- <명령...>` | 출력·종료 코드를 전달하고 숫자 사용량만 저장합니다. 예: `record -- agy --output-format json ...`. |
 | `roadmap [저장소…]` | 범위와 완료, 14일 증가 비율, 대기·진행 중 항목, 항목별 사용액, 끝내는 데 드는 비용 |
 | `limits` | 5시간·주간 구간의 사용액, 소모 속도, 추정 한도와 닿는 시각 |
+| `limits --live` | 실시간 확인이 켜져 있으면 30분 제한과 무관하게 CLI로 한 번 갱신하고 한도를 출력 |
+| `config --live-limits on\|off` | VS Code에서도 백그라운드 한도 확인을 켜거나 끕니다. 명시적 동의가 필요하며, 비대화형 실행은 `--yes`도 필요합니다. 끄면 훅과 동의를 삭제합니다. |
 | `report` / `serve` | 인터랙티브 대시보드를 HTML 파일 하나로, 또는 `127.0.0.1`에서 실시간으로 |
 | `init` | `ROADMAP.md` 틀 |
 | `calibrate <5h%> [주간%]` | `/usage`에 나온 값을 기록해 요금제 한도를 추정 |
