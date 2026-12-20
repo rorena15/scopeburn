@@ -24,4 +24,11 @@ stage: beta
 
 ## v0.3 — 여러 AI 협업
 - [ ] {multi} 여러 AI(Codex, Gemini 등) 협업 지원 ~XL @decided(2026-12-20)
-  - [ ] {multi.design} 설계안 (무엇을 읽고 무엇을 보여줄지) ~M @decided(2026-12-20) @start(2026-12-20) @paused(2026-12-20)
+  - [x] {multi.design} 설계안 (무엇을 읽고 무엇을 보여줄지) ~M @decided(2026-12-20) @start(2026-12-20) @done(2026-12-20)
+  - [ ] {multi.codex} Codex 로그 파서, worktree 세션을 원래 저장소로 ~M @decided(2026-12-20) @start(2026-12-20)
+  - [ ] {multi.limits} 한도 탭에 Codex 한도 % ~S @decided(2026-12-20) @start(2026-12-20)
+  - [ ] {multi.record} scopeburn record -- agy … ~S @decided(2026-12-20) @start(2026-12-20)
+  - [ ] {multi.view} 비용 탭 AI별 보기, 항목별 AI 비율 (토큰 기준) ~M @decided(2026-12-20) @start(2026-12-20)
+  - [-] {multi.agydb} agy SQLite 직접 읽기 ~M @cut(2026-12-20) — 비공개 protobuf 형식, 업데이트마다 깨질 위험
+  - [-] {multi.gemini} 공식 Gemini CLI 지원 ~S @cut(2026-12-20) — 시험할 데이터 없음, 요청이 오면 다시
+  - [-] {multi.prices} Codex·Gemini 금액 환산 ~S @cut(2026-12-20) — 구독 사용자에겐 한도 %가 유용, 단가표 유지 부담
