@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import { dataDir } from './cache.ts';
 
 export interface Config {
+  aliases?: Record<string, string>;
   /** how Claude is paid for; null until the user says */
   billing: 'subscription' | 'api' | null;
   /** subscription plan label, e.g. "pro", "max5", "max20" */
@@ -18,6 +19,7 @@ export interface Config {
 }
 
 const DEFAULTS: Config = {
+  aliases: {},
   billing: null,
   plan: null,
   monthlyFeeUsd: null,

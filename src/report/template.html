@@ -154,6 +154,15 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
       csv: "Download CSV",
       stackModel: "Stack by model",
       stackProject: "Stack by project",
+      stackAI: "Stack by AI (tokens)",
+      aiTokens: "AI token shares",
+      aiHelp: "Codex and agy tokens are not priced. Role is inferred from sandbox policy.",
+      expired: "expired",
+      resetAt: "Reset",
+      collaboration: "Completed items: collaboration",
+      claudeOnly: "Claude only",
+      multipleAI: "Multiple AIs",
+      tokensPerPoint: "tokens/point",
       allStatuses: "All statuses",
       age: "Waiting days",
       note: "Note",
@@ -290,6 +299,15 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
       csv: "CSV 내려받기",
       stackModel: "모델별 쌓기",
       stackProject: "프로젝트별 쌓기",
+      stackAI: "AI별 쌓기 (토큰)",
+      aiTokens: "AI별 토큰 비율",
+      aiHelp: "Codex·agy 토큰은 금액으로 환산하지 않습니다. 역할은 sandbox 정책으로 추정합니다.",
+      expired: "만료",
+      resetAt: "재설정",
+      collaboration: "완료 항목의 협업 비교",
+      claudeOnly: "Claude만 사용",
+      multipleAI: "여러 AI 사용",
+      tokensPerPoint: "토큰/점수",
       allStatuses: "모든 상태",
       age: "묵은 날",
       note: "메모",
@@ -418,6 +436,7 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
   };
   const HELP = {
     en: {
+      aiTokens: ["AI token shares", "Input + cached input + output + reasoning. Codex and agy are not priced. Attribution follows commit tags, then active item size shares."],
       _title: "How each number is calculated",
       _progress: "Progress",
       _cost: "Cost",
@@ -440,6 +459,7 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
       imported: ["Sessions run elsewhere", "Sessions that ran on another machine or in the cloud and were copied into this machine's logs.\nThey use the same account limits, so they're included by default."]
     },
     ko: {
+      aiTokens: ["AI별 토큰 비율", "입력 + 캐시 입력 + 출력 + 추론 합계입니다. Codex·agy는 금액으로 환산하지 않습니다. 커밋 태그, 진행 항목 크기 비율 순으로 귀속합니다."],
       _title: "숫자는 이렇게 계산해요",
       _progress: "진행",
       _cost: "비용",
@@ -523,7 +543,7 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
     st.imported = h.get("imp") !== "0";
     st.sel = h.get("sel") || DATA.projects[0]?.name || null;
     st.lang = ["ko", "en"].includes(h.get("lang")) ? h.get("lang") : null;
-    st.stack = h.get("stack") === "project" ? "project" : "model";
+    st.stack = ["project", "ai"].includes(h.get("stack")) ? h.get("stack") : "model";
     st.itemStatus = ["all", "statusOpen", "statusActive", "statusPaused", "statusDone", "statusCut"].includes(h.get("status")) ? h.get("status") : "all";
     st.q = h.get("q") || "";
   }
@@ -604,6 +624,12 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
     const pi = project === "all" ? -1 : DATA.dims.projects.indexOf(project);
     const mi = st.model === "all" ? -1 : DATA.dims.models.indexOf(st.model);
     return DATA.daily.filter((r) => (!from || r[0] >= from) && (pi < 0 || r[1] === pi) && (mi < 0 || r[2] === mi) && (st.imported || !r[3]));
+  }
+  function aiRows() {
+    const from = rangeStart(), pi = DATA.dims.projects.indexOf(st.project), mi = DATA.dims.models.indexOf(st.model);
+    const others = (DATA.otherDaily || []).filter(r => (!from || r[0] >= from) && (pi < 0 || r[1] === pi) && (mi < 0 || r[2] === mi))
+      .map(r => [r[0], r[1], r[2], 0, null, r[4], r[3]]);
+    return [...filteredRows().map(r => [...r, "claude"]), ...others].sort((a, b) => a[0].localeCompare(b[0]));
   }
   function projectOptions() {
     const projTotals = /* @__PURE__ */ new Map();
@@ -692,6 +718,8 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
     $("main").scrollTop = 0;
   }
   function renderDaily(rows) {
+    const ai = st.stack === "ai", format = ai ? fmtTok : fmtUsd, short = ai ? fmtTok : fmtUsdShort;
+    if (ai) rows = aiRows().map(r => [r[0], r[1], r[2], r[3], r[5], r[5], r[6]]);
     const box = $("dailyChart");
     const tableBox = $("dailyTable");
     box.classList.toggle("hidden", st.dailyTable);
@@ -703,10 +731,10 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
     for (const r of rows) {
       const m2 = by.get(r[0]);
       if (!m2) continue;
-      const name = st.stack === "model" ? DATA.dims.models[r[2]] : DATA.dims.projects[r[1]];
+      const name = ai ? r[6] : st.stack === "model" ? DATA.dims.models[r[2]] : DATA.dims.projects[r[1]];
       m2.set(name, (m2.get(name) || 0) + r[4]);
     }
-    const present = (st.stack === "model" ? DATA.dims.models : DATA.dims.projects).filter((m2) => rows.some((r) => (st.stack === "model" ? DATA.dims.models[r[2]] : DATA.dims.projects[r[1]]) === m2));
+    const present = (ai ? ["claude", "codex", "agy"] : st.stack === "model" ? DATA.dims.models : DATA.dims.projects).filter((m2) => rows.some((r) => (ai ? r[6] : st.stack === "model" ? DATA.dims.models[r[2]] : DATA.dims.projects[r[1]]) === m2));
     const visible = present.filter((m2) => !st.hidden.includes(m2));
     $("modelLegend").replaceChildren(...present.length > 1 ? present.map((m2) => el("button", { "aria-pressed": String(!st.hidden.includes(m2)), onclick: () => {
       st.hidden = st.hidden.includes(m2) ? st.hidden.filter((x) => x !== m2) : [...st.hidden, m2];
@@ -730,8 +758,8 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
         return el("tr", {}, el("td", {}, d), ...visible.map((x) => {
           const v = m2.get(x) || 0;
           tot += v;
-          return el("td", { class: "num" }, v ? fmtUsdShort(v) : "");
-        }), el("td", { class: "num" }, fmtUsdShort(tot)));
+          return el("td", { class: "num" }, v ? short(v) : "");
+        }), el("td", { class: "num" }, short(tot)));
       }))
     ));
     return;
@@ -745,10 +773,10 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
     const y = (v) => m.t + ih - v / top * ih;
     const bw = iw / days.length;
     const barW = Math.max(1, Math.min(28, bw - 2));
-    const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": t("dailySpend") });
+    const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": ai ? t("stackAI") : t("dailySpend") });
     for (let v = 0; v <= top + 1e-9; v += step) {
       svg.append(sv("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: v === 0 ? "var(--axis)" : "var(--grid)", "stroke-width": 1 }));
-      svg.append(sv("text", { x: m.l - 6, y: y(v) + 4, "text-anchor": "end" }, fmtUsdShort(v)));
+      svg.append(sv("text", { x: m.l - 6, y: y(v) + 4, "text-anchor": "end" }, short(v)));
     }
     const labelEvery = Math.ceil(days.length / Math.max(2, Math.floor(iw / 70)));
     days.forEach((d, i) => {
@@ -767,7 +795,7 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
         acc += v;
       });
       const hit = sv("rect", { x: m.l + i * bw, y: m.t, width: bw, height: ih, fill: "transparent" });
-      const show = (ev) => showTip(ev, () => [el("div", { class: "t" }, d), ...segs.slice().reverse().map(([n, v]) => tipRow(seriesColor(n), n, fmtUsd(v))), segs.length > 1 ? tipRow(null, t("total"), fmtUsd(totals[i])) : null, !segs.length ? el("div", {}, "—") : null].filter(Boolean));
+      const show = (ev) => showTip(ev, () => [el("div", { class: "t" }, d), ...segs.slice().reverse().map(([n, v]) => tipRow(seriesColor(n), n, format(v))), segs.length > 1 ? tipRow(null, t("total"), format(totals[i])) : null, !segs.length ? el("div", {}, "—") : null].filter(Boolean));
       hit.addEventListener("pointermove", show);
       hit.addEventListener("pointerup", show);
       hit.addEventListener("pointerleave", hideTip);
@@ -776,7 +804,7 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
         show({ clientX: b.right, clientY: b.top });
       });
       g.addEventListener("blur", hideTip);
-      g.setAttribute("aria-label", d + " " + fmtUsd(totals[i]));
+      g.setAttribute("aria-label", d + " " + format(totals[i]));
       g.setAttribute("role", "button");
       const choose = () => {
         st.day = d;
@@ -852,9 +880,23 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
         el("p", { class: "note" }, `14${t("days")} · ${t("scope")} ${p.scopeAdded14d < 0 ? "−" : "+"}${Math.abs(p.scopeAdded14d)} / ${t("done")} +${p.done14d}`)
       ),
       simulator(p),
+      ...collaborationCard(p),
       itemsTable(p)
     );
     drawBurnup(p);
+  }
+  function collaborationCard(p) {
+    const groups = Object.entries(p.collaboration || {}).filter(([, v]) => v);
+    if (!groups.length) return [];
+    return [el("section", { class: "card" }, el("h2", {}, t("collaboration")), ...groups.map(([name, v]) =>
+      el("p", {}, `${t(name === "claude" ? "claudeOnly" : "multipleAI")}: ${fmtTok(v.tokensPerPoint)} ${t("tokensPerPoint")} · ${t("lead")}: ${v.leadDays === null ? "—" : v.leadDays + t("days")} (n=${v.samples})`)))];
+  }
+  function aiRatio(tokens) {
+    const entries = Object.entries(tokens || {claude:0, codex:0, agy:0}), total = entries.reduce((s, [, n]) => s + n, 0);
+    const label = entries.map(([p, n]) => `${p}: ${fmtTok(n)} (${total ? (n / total * 100).toFixed(1) : 0}%)`).join(" · ");
+    return el("div", { title: label, "aria-label": label, style:"min-width:140px" },
+      el("div", { class: "ratio", "aria-hidden":"true" }, ...entries.map(([p, n], j) => el("span", { style:`display:block;width:${total ? n / total * 100 : 0}%;background:${colorAt(j)}` }))),
+      el("span", { class:"note" }, label));
   }
   function mixBar(p) {
     const m = p.doneMix, tot = m.planned + m.reactive;
@@ -1080,9 +1122,10 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
       ["finished", t("finished")],
       ["lead", t("lead"), "num"],
       ["ageDays", t("age"), "num"],
-      ["usd", t("cost"), "num"]
+      ["usd", t("cost"), "num"],
+      ["aiTokens", t("aiTokens")]
     ];
-    const val = (i, k) => k === "finished" ? i.done || i.cut || "" : k === "lead" ? i.leadDays ?? -1 : k === "status" ? statusOf(i)[0] : i[k] ?? "";
+    const val = (i, k) => k === "aiTokens" ? Object.values(i.aiTokens || {}).reduce((s, n) => s + n, 0) : k === "finished" ? i.done || i.cut || "" : k === "lead" ? i.leadDays ?? -1 : k === "status" ? statusOf(i)[0] : i[k] ?? "";
     const search = el("input", { type: "search", "aria-label": t("search"), placeholder: t("search"), value: st.q, style: "min-width:200px" });
     search.addEventListener("input", (e) => {
       st.q = e.target.value;
@@ -1111,7 +1154,8 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
           el("td", {}, i.done || i.cut || ""),
           el("td", { class: "num" }, lead),
           el("td", { class: "num" + (i.ageDays >= 14 ? " warn" : "") }, i.ageDays ?? "—"),
-          el("td", { class: "num" }, i.usd ? fmtUsdShort(i.usd) : "")
+          el("td", { class: "num" }, i.usd ? fmtUsdShort(i.usd) : ""),
+          el("td", {}, aiRatio(i.aiTokens))
         );
         const toggle = () => {
           st.open = st.open.includes(i.key) ? st.open.filter((k) => k !== i.key) : [...st.open, i.key];
@@ -1192,7 +1236,7 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
     return section;
   }
   function seriesColor(name) {
-    const list = st.stack === "model" ? DATA.dims.models : DATA.dims.projects;
+    const list = st.stack === "ai" ? ["claude", "codex", "agy"] : st.stack === "model" ? DATA.dims.models : DATA.dims.projects;
     return colorAt(list.indexOf(name));
   }
   function colorAt(i) {
@@ -1309,6 +1353,13 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
       box.replaceChildren();
       return;
     }
+    if (st.stack === "ai") {
+      const selected = aiRows().filter(r => r[0] === st.day && !st.hidden.includes(r[6]));
+      box.replaceChildren(el("h2", {}, `${t("dayDetail")} · ${st.day}`), el("button", { class:"btn", onclick: () => { st.day = null; renderDay(rows); } }, t("close")),
+        el("p", {class:"note"}, t("aiHelp")), el("table", {}, el("thead", {}, el("tr", {}, ...[t("projectTab"), t("stackAI"), t("tokens"), "USD"].map(k => el("th", {}, k)))),
+          el("tbody", {}, ...selected.map(r => el("tr", {}, el("td", {}, DATA.dims.projects[r[1]]), el("td", {}, r[6]), el("td", {}, fmtTok(r[5])), el("td", {}, r[4] === null ? "—" : fmtUsd(r[4])))))));
+      return;
+    }
     const grouped = /* @__PURE__ */ new Map();
     for (const r of rows.filter((r2) => r2[0] === st.day && !st.hidden.includes(st.stack === "model" ? DATA.dims.models[r2[2]] : DATA.dims.projects[r2[1]]))) {
       const key = JSON.stringify([r[1], r[2]]);
@@ -1336,6 +1387,12 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
         input.remove();
       }
     } }, t("copy")))));
+    const sample = DATA.otherLimits;
+    if (sample) $("limits").append(el("section", {class:"card"}, el("h2", {}, "Codex"), el("p", {class:"note"}, fmtTime(sample.ts)),
+      ...["primary", "secondary"].flatMap(name => {
+        const w = sample[name];
+        return w ? [el("p", {}, `${name}: ${w.usedPercent}% · ${w.windowMinutes === null ? "—" : w.windowMinutes % 1440 === 0 ? w.windowMinutes / 1440 + (lang() === "ko" ? "일" : "d") : w.windowMinutes % 60 === 0 ? w.windowMinutes / 60 + (lang() === "ko" ? "시간" : "h") : w.windowMinutes + (lang() === "ko" ? "분" : "m")} · ${t("resetAt")}: ${w.resetsAt === null ? "—" : fmtTime(w.resetsAt)}${w.resetsAt !== null && w.resetsAt <= Date.now() ? " · " + t("expired") : ""}`)] : [];
+      })));
   }
   function renderNavigation() {
     const p = DATA.projects.find((p2) => p2.name === st.sel);
@@ -1382,6 +1439,7 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
       }
     }
     if (st.tab === "costTab") {
+      document.querySelector('[data-i18n="dailySpend"]').textContent = t(st.stack === "ai" ? "stackAI" : "dailySpend");
       renderDaily(rows);
       renderDay(rows);
       $("costProjects").replaceChildren(bars(rows, "project", selectProject));
@@ -1406,9 +1464,9 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
     update();
   };
   $("csvBtn").onclick = () => {
-    const rows = filteredRows().filter((r) => !st.hidden.includes(st.stack === "model" ? DATA.dims.models[r[2]] : DATA.dims.projects[r[1]]));
+    const rows = (st.stack === "ai" ? aiRows() : filteredRows()).filter((r) => !st.hidden.includes(st.stack === "ai" ? r[6] : st.stack === "model" ? DATA.dims.models[r[2]] : DATA.dims.projects[r[1]]));
     const quote = (v) => '"' + String(v).replaceAll('"', '""') + '"';
-    const csv = [[t("date"), t("projectTab"), t("stackModel"), t("imported"), "USD", t("tokens")], ...rows.map((r) => [r[0], DATA.dims.projects[r[1]], DATA.dims.models[r[2]], r[3], r[4], r[5]])].map((r) => r.map(quote).join(",")).join("\r\n");
+    const csv = [[t("date"), t("projectTab"), t("stackModel"), t("imported"), "USD", t("tokens"), "AI"], ...rows.map((r) => [r[0], DATA.dims.projects[r[1]], DATA.dims.models[r[2]], r[3], r[4] === null ? "—" : r[4], r[5], r[6] || "claude"])].map((r) => r.map(quote).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
     const a = el("a", { href: url, download: "scopeburn.csv" });
     a.click();
@@ -1417,7 +1475,7 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
   const controlUpdate = renderControls;
   renderControls = function() {
     controlUpdate();
-    $("stackBy").replaceChildren(el("option", { value: "model" }, t("stackModel")), el("option", { value: "project" }, t("stackProject")));
+    $("stackBy").replaceChildren(el("option", { value: "model" }, t("stackModel")), el("option", { value: "project" }, t("stackProject")), el("option", { value: "ai" }, t("stackAI")));
     $("stackBy").value = st.stack;
     $("stackBy").setAttribute("aria-label", t("sortBy"));
   };

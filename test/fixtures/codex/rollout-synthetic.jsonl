@@ -1,0 +1,10 @@
+{"type":"session_meta","payload":{"session_id":"synthetic-session","cwd":"/synthetic/project","originator":"codex_exec","cli_version":"0.test","source":"exec","model":"test-model"}}
+{"type":"turn_context","payload":{"turn_id":"t1","sandbox_policy":{"type":"read-only"}}}
+{"timestamp":"2026-12-01T10:00:00Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":100,"cached_input_tokens":20,"output_tokens":10,"reasoning_output_tokens":5,"total_tokens":110}},"rate_limits":{"limit_id":"codex","primary":{"used_percent":12,"window_minutes":300,"resets_in_seconds":3600}}}}
+{"timestamp":"2026-12-01T10:01:00Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":100,"cached_input_tokens":20,"output_tokens":10,"reasoning_output_tokens":5,"total_tokens":110},"last_token_usage":{"input_tokens":100}}}}
+{"type":"turn_context","payload":{"turn_id":"t2","model":"test-next","sandbox_policy":{"type":"workspace-write"}}}
+{"timestamp":"2026-12-01T10:02:00Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":150,"cached_input_tokens":35,"output_tokens":20,"reasoning_output_tokens":7,"total_tokens":170}}}}
+{"timestamp":"2026-12-01T10:03:00Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":40,"cached_input_tokens":10,"output_tokens":4,"reasoning_output_tokens":2,"total_tokens":44},"last_token_usage":{"input_tokens":8,"cached_input_tokens":2,"output_tokens":3,"reasoning_output_tokens":1}}}}
+{"timestamp":"2026-12-01T10:04:00Z","type":"event_msg","payload":{"type":"token_count","info":null,"rate_limits":{"limit_id":"codex","secondary":{"used_percent":40,"window_minutes":10080,"resets_at":1796209200}}}}
+{"type":"response_item","payload":{"type":"message","content":"PRIVATE_CONVERSATION_SENTINEL"}}
+malformed synthetic line

@@ -70,6 +70,8 @@ stage: beta
 | Command | What it does |
 |---|---|
 | `usage` | Tokens and API-equivalent cost by project, day or model. Matches ccusage for the same sessions. |
+| `usage --provider claude\|codex\|agy\|all` | Compare AI tokens (default: Claude). Codex and agy are not priced. |
+| `record -- <command...>` | Forward command output and exit code; save numeric usage only, e.g. `record -- agy --output-format json ...`. |
 | `roadmap [repo…]` | Scope vs done, the 14-day growth ratio, waiting and in-progress items, spend per item, cost to finish |
 | `limits` | 5-hour and weekly windows: spend, burn rate, estimated cap and when you'll hit it |
 | `report` / `serve` | Interactive dashboard as a single HTML file, or live on `127.0.0.1` |
