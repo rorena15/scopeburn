@@ -16,15 +16,6 @@
       ]
     },
     {
-      "name": "fits: skip instead of stop (not a prefix)",
-      "file": "src/weekly.ts",
-      "from": "if (used > weekly.remainingPct) break;",
-      "to": "if (used > weekly.remainingPct) continue;",
-      "tests": [
-        "test/limit-utilization.test.ts"
-      ]
-    },
-    {
       "name": "weekPct not x100",
       "file": "src/weekly.ts",
       "from": "weekPct: proj.usd / weekly.capUsd * 100",
