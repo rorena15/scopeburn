@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, realpathSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -133,8 +133,11 @@ test('concurrent hooks launch once and recover a stale lock', async () => {
     child.stdin.end('{}');
   })));
   assert.deepEqual(outputs, Array(6).fill(''));
-  for (let i = 0; i < 50 && !existsSync(marker); i++) await new Promise(resolve => setTimeout(resolve, 20));
-  assert.equal(readFileSync(marker, 'utf8'), '1');
+  // The launch is detached; slow CI runners can take seconds. Wait for it, then a little longer to catch a second launch.
+  const read = () => (existsSync(marker) ? readFileSync(marker, 'utf8') : '');
+  for (let i = 0; i < 150 && !read(); i++) await new Promise(resolve => setTimeout(resolve, 100));
+  await new Promise(resolve => setTimeout(resolve, 1000));
+  assert.equal(read(), '1');
   assert.ok(f.json(f.stateFile).lastAttempt > Date.now() - 10000);
   assert.equal(existsSync(lock), false);
 });
@@ -152,7 +155,9 @@ test('probe saves server windows and uses the exact args, isolated cwd and recur
   assert.equal(sample.session, event.session_id);
   assert.deepEqual(sample.five, { pct: 29, resetsAt: 1797760800000 }); // 0.29 * 100 is 28.999999999999996 unrounded
   assert.deepEqual(sample.week, { pct: 56, resetsAt: 1798333200000 });
-  assert.deepEqual(f.json(capture), { args: ['-p', '--model', 'haiku', '--output-format', 'stream-json', '--verbose', '--max-turns', '1', '--no-session-persistence', 'Reply with the single word: ok'], cwd: f.home, probe: '1' });
+  const invocation = f.json(capture);
+  // macOS temp paths resolve through /private; compare real paths on both sides.
+  assert.deepEqual({ ...invocation, cwd: realpathSync(invocation.cwd) }, { args: ['-p', '--model', 'haiku', '--output-format', 'stream-json', '--verbose', '--max-turns', '1', '--no-session-persistence', 'Reply with the single word: ok'], cwd: realpathSync(f.home), probe: '1' });
   assert.equal(f.json(f.stateFile).lastResult, 'ok');
   assert.ok(f.json(f.stateFile).lastResultAt > 0);
 });
