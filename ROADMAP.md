@@ -40,6 +40,8 @@ stage: beta
 - [ ] {sl.live} VS Code용 실시간 한도: 동의 후 켜면 프롬프트 때 30분에 한 번 공식 claude -p로 한도 받아 기록 (docs/한도_실시간_설계.md) ~M @decided(2026-12-20) @start(2026-12-20)
 - [ ] {lim.units} 로드맵을 한도 단위로: 항목·남은 작업을 주간 한도 %로 환산, 이번 주 남은 한도에 들어가는 항목 표시 ~M @decided(2026-12-20)
 - [ ] {lim.handoff} Claude 한도가 높고 Codex 여유 있으면 다른 AI로 넘기기 알림 ~S @decided(2026-12-20)
+- [x] {dev.mutate} 뮤테이션 확인 도구 dev/mutate.mjs: 한 줄씩 망가뜨려 시험이 잡는지 확인 ~S @decided(2026-12-20) @start(2026-12-20) @done(2026-12-20)
 
 ## 다음에 묶을 것 (리뷰 낮은 심각도, 2026-12-20)
 - [ ] {multi.polish} Claude 기록에도 worktree·aliases 적용, bare 저장소 worktree, Codex 세션 키 충돌, usage --provider JSON 반올림 ~S @decided(2026-12-20)
+- [ ] {sl.live.race} 실시간 한도 훅: 잠금 안쪽 30분 재검사가 막는 경합(두 프롬프트가 잠금을 차례로 얻는 경우) 시험 추가 ~S @decided(2026-12-20)
