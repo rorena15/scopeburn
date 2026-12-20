@@ -25,6 +25,7 @@ Run it with: `{{CMD}}`
 | the dashboard | `{{CMD}} report --open`, or `{{CMD}} serve --open` for a live one |
 | record the `/usage` numbers | `{{CMD}} calibrate <5h%> [weekly%]` |
 | set billing | `{{CMD}} config --billing subscription --plan max5 --fee 100` (or `--billing api`; `--currency KRW --rate 1400` for local currency) |
+| handoff hints | `{{CMD}} config --handoff-hint on\|off` (default on; suggests Codex when Claude limits are high and Codex has room) |
 
 After running, give 3 to 5 lines of interpretation, not the raw output. Lead with what needs a decision:
 - `growth` above 1: scope is growing faster than work gets done. Ask whether to cut something.

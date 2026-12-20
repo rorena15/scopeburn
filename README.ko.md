@@ -80,6 +80,9 @@ stage: beta
 | `calibrate <5h%> [주간%]` | `/usage`에 나온 값을 기록해 요금제 한도를 추정 |
 | `config --statusline on\|off` | Claude Code 상태줄로 5시간·주간 %를 자동 기록 (Pro/Max). 이미 쓰던 상태줄은 감싸서 유지합니다. `--record-limits off`는 상태줄은 두고 기록만 끕니다. `statusline install\|uninstall`과 같습니다. |
 | `config` | 과금 방식(`subscription` 또는 `api`), 요금제, 월 요금, 표시 통화 |
+| `config --handoff-hint on\|off` | Claude 한도가 높고 최근 Codex 표본에 여유가 있으면 다음 구현을 Codex로 넘기도록 알립니다(기본 on). prompt/live 훅은 재설정 창·사용량 구간마다 한 번, limits와 대시보드는 조건이 맞을 때마다 표시합니다. |
+
+재설정 시각이 있는 주간 표본이 쌓이면 `roadmap`에 주간 한도 대비 예상 %와 이번 주에 가능한 앞쪽 항목을 표시합니다. 진행 중인 항목이 우선이며, 각 프로젝트의 fits는 공유하는 남은 한도 전체를 기준으로 독립 계산합니다. `--items`는 `% wk`를, `--json`은 기존 프로젝트 키를 유지하면서 `_weekly`, projection의 `weekPct`·`fitsThisWeek`, `costs.byItemWeekPct`를 추가합니다. 한도 추정 표본이 3개 미만이면 대략값임을 표시합니다. 훅은 calibration 끝부분과 `codex-limits-latest.json`만 읽으며, Codex 로그를 읽는 명령과 live probe가 요약을 로컬에서 갱신합니다.
 | `doctor` | 파서·귀속 진단. 이슈에 그대로 붙여도 안전합니다. |
 | `hook install` | 계획·설계·결정을 말하면 Claude에게 `ROADMAP.md`에 적으라고 알려 줍니다 (UserPromptSubmit 훅, LLM 없이 낱말만 확인) |
 

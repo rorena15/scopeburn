@@ -54,6 +54,8 @@ export function redact(data: ReportData): ReportData {
       point.cutItems = point.cutItems.map(itemKey);
     }
     p.doneMix.reactiveItems = p.doneMix.reactiveItems.map(itemKey);
+    if (p.projection?.fitsThisWeek) p.projection.fitsThisWeek = p.projection.fitsThisWeek.map(itemKey);
+    if (p.costs) p.costs.byItemWeekPct = Object.fromEntries(Object.entries(p.costs.byItemWeekPct).map(([k, v]) => [itemKey(k), v]));
   }
   return d;
 }

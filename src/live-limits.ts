@@ -5,6 +5,8 @@ import * as path from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { createInterface as lines } from 'node:readline';
 import { dataDir } from './cache.ts';
+import { handoffContext } from './handoff.ts';
+import { refreshCodexLimits } from './sources/codex.ts';
 import { loadConfig } from './config.ts';
 import { appendSample, settingsPath, stableCli, toEpochMs, writeJsonPreservingIndent, type Window } from './statusline.ts';
 import { batchArgument, executableOnWindows } from './sources/record.ts';
@@ -79,6 +81,8 @@ export async function liveHookMain() {
   try {
     // Discard rather than accumulate the prompt. Nothing from stdin is stored.
     for await (const _ of process.stdin) {}
+    const ctx = handoffContext();
+    if (ctx) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: ctx } }));
     if (process.env.SCOPEBURN_PROBE !== undefined || !liveEnabled()) return;
     const now = Date.now();
     if (now - (readState().lastAttempt ?? 0) < 30 * 60_000) return;
@@ -93,7 +97,7 @@ export async function liveHookMain() {
       child.on('error', () => {});
       child.unref();
     } finally { closeSync(fd); unlinkSync(lockFile()); }
-  } catch {} // never emit output or break the user's prompt
+  } catch {} // never break the user's prompt
 }
 
 function claudeExecutable(): string | null {
@@ -118,6 +122,7 @@ function readWindow(w: any): Window | null {
 export async function limitsProbe(timeoutMs = 90_000) {
   try {
     if (!liveEnabled()) return;
+    await refreshCodexLimits();
     state({ lastAttempt: Date.now() });
     const executable = claudeExecutable();
     if (!executable) { state({ lastResult: 'no-claude', lastResultAt: Date.now() }); return; }

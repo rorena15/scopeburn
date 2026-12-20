@@ -179,5 +179,38 @@ export async function loadCodex(files = codexFiles(), noCache = false, aliases =
   const merged = new Map<string, OtherRecord>();
   for (const e of Object.values(next)) for (const r of e.records) merged.set(r.key, r);
   const limits = Object.values(next).flatMap(e => e.limits).sort((a, b) => b.ts - a.ts);
+  saveLatestLimits(limits[0]);
   return { records: [...merged.values()], limits, reparsed };
+}
+
+function saveLatestLimits(latest: LimitSample | undefined) {
+  if (!latest) return;
+  try {
+    const file = path.join(dataDir(), 'codex-limits-latest.json');
+    try { if (JSON.parse(readFileSync(file, 'utf8')).ts > latest.ts) return; } catch {}
+    mkdirSync(dataDir(), { recursive: true });
+    const tmp = `${file}.${process.pid}.tmp`;
+    writeFileSync(tmp, JSON.stringify(latest));
+    renameSync(tmp, file);
+  } catch {} // summary failure must not break a command
+}
+
+/** Probe only visits the two most recent calendar-day directories. */
+export async function refreshCodexLimits(now = Date.now()) {
+  const base = path.join(process.env.CODEX_HOME ?? path.join(os.homedir(), '.codex'), 'sessions');
+  const files = new Set<string>();
+  for (const ts of [now, now - 86400000]) {
+    // Codex names day folders by local date, not UTC.
+    const d = new Date(ts);
+    const date = [String(d.getFullYear()), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')];
+    for (const file of codexFiles(path.join(base, ...date))) files.add(file);
+  }
+  // Some clients store rollouts directly under sessions.
+  try { for (const e of readdirSync(base, { withFileTypes: true })) {
+    const file = path.join(base, e.name);
+    if (e.isFile() && /^rollout-.*\.jsonl$/.test(e.name) && statSync(file).mtimeMs >= now - 2 * 86400000) files.add(file);
+  } } catch {}
+  const limits: LimitSample[] = [];
+  for (const file of files) try { limits.push(...(await parseCodexFile(file)).limits); } catch {}
+  saveLatestLimits(limits.sort((a, b) => b.ts - a.ts)[0]);
 }

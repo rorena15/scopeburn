@@ -86,13 +86,13 @@ test('off removes only the live hook and retains the prompt hook', () => {
   assert.match(hooks[0].command, /hook prompt$/);
 });
 
-test('live hook alone keeps its stable CLI refreshed', () => {
+test('live hook alone preserves a stable CLI whose version cannot be read', () => {
   const f = fixture();
   assert.equal(f.run(['config', '--live-limits', 'on', '--yes']).status, 0);
   const stable = path.join(f.home, 'bin', 'scopeburn.js');
   writeFileSync(stable, 'stale');
   assert.equal(f.run(['config']).status, 0);
-  assert.equal(readFileSync(stable, 'utf8'), readFileSync(cli, 'utf8'));
+  assert.equal(readFileSync(stable, 'utf8'), 'stale');
 });
 
 test('hook is silent with recursion marker, no consent, recent attempt or active lock', () => {

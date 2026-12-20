@@ -25,6 +25,7 @@ Run it with: `npx -y scopeburn@latest`
 | the dashboard | `npx -y scopeburn@latest report --open`, or `npx -y scopeburn@latest serve --open` for a live one |
 | record the `/usage` numbers | `npx -y scopeburn@latest calibrate <5h%> [weekly%]` |
 | set billing | `npx -y scopeburn@latest config --billing subscription --plan max5 --fee 100` (or `--billing api`; `--currency KRW --rate 1400` for local currency) |
+| handoff hints | `npx -y scopeburn@latest config --handoff-hint on\|off` (default on; suggests Codex when Claude limits are high and Codex has room) |
 
 After running, give 3 to 5 lines of interpretation, not the raw output. Lead with what needs a decision:
 - `growth` above 1: scope is growing faster than work gets done. Ask whether to cut something.

@@ -82,6 +82,9 @@ stage: beta
 | `calibrate <5h%> [week%]` | Record what `/usage` shows, to estimate your plan's cap |
 | `config --statusline on\|off` | Record the 5-hour and weekly % automatically from Claude Code's status line (Pro/Max). Wraps any status line you already have; `--record-limits off` keeps it but stops recording. Same as `statusline install\|uninstall`. |
 | `config` | Billing (`subscription` or `api`), plan, monthly fee, display currency |
+| `config --handoff-hint on\|off` | Suggest handing implementation to Codex when Claude is near its limit and recent Codex samples show room (on by default). Prompt/live hooks notify once per reset and usage band; limits and the dashboard always show the current hint. |
+
+With reset-bearing weekly samples, `roadmap` shows approximate weekly percentages and which open items fit this week, prioritizing started items. Projects share the weekly limit; each project's fit uses the whole remaining budget independently. `--items` adds `% wk`; `--json` preserves project keys and adds `_weekly`, projection `weekPct`/`fitsThisWeek`, and `costs.byItemWeekPct`. Fewer than three cap samples are marked rough. Hooks read only the calibration tail and `codex-limits-latest.json`, which commands reading Codex logs and the live probe refresh locally.
 | `doctor` | Parser and attribution diagnostics, safe to paste into an issue |
 | `hook install` | When you plan, design or decide something, Claude is reminded to record it in `ROADMAP.md` (a UserPromptSubmit hook; no LLM, just a keyword check) |
 
