@@ -16,6 +16,8 @@ export interface Config {
   ratePerUsd: number | null;
   /** status line command that was in place before ours; we run it and pass its output through */
   statuslineWrapped: string | null;
+  /** record the 5h/weekly % the status line receives; false keeps the status line but stops recording */
+  recordLimits: boolean;
 }
 
 const DEFAULTS: Config = {
@@ -26,6 +28,7 @@ const DEFAULTS: Config = {
   currency: null,
   ratePerUsd: null,
   statuslineWrapped: null,
+  recordLimits: true,
 };
 
 const file = () => path.join(dataDir(), 'config.json');

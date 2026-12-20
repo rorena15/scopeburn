@@ -80,4 +80,4 @@ When the `[scopeburn] Roadmaps here: …` note appears with a user message, the 
 - Nothing leaves the machine. scopeburn makes no network requests.
 - Sessions that ran elsewhere and were copied into this machine's logs are counted by default. `--local-only` excludes them.
 - `npx -y scopeburn@latest skill install` installs this skill and the prompt hook together; `skill uninstall` removes both. The hook alone: `npx -y scopeburn@latest hook install|uninstall`.
-- The status line hook (`npx -y scopeburn@latest statusline install`) records `/usage` percentages automatically in terminal Claude Code. IDE extensions may not run status line commands; use `calibrate` there.
+- The status line (`npx -y scopeburn@latest config --statusline on`, off to remove) records the 5-hour and weekly % automatically whenever Claude Code shows its status line (Pro/Max). `--record-limits off` keeps the status line but stops recording. If samples never arrive, use `calibrate`.

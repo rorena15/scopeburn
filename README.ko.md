@@ -75,7 +75,7 @@ stage: beta
 | `report` / `serve` | 인터랙티브 대시보드를 HTML 파일 하나로, 또는 `127.0.0.1`에서 실시간으로 |
 | `init` | `ROADMAP.md` 틀 |
 | `calibrate <5h%> [주간%]` | `/usage`에 나온 값을 기록해 요금제 한도를 추정 |
-| `statusline install` | `/usage` 값을 자동으로 기록 (터미널 Claude Code, Pro/Max). 이미 쓰던 상태줄은 감싸서 유지합니다. |
+| `config --statusline on\|off` | Claude Code 상태줄로 5시간·주간 %를 자동 기록 (Pro/Max). 이미 쓰던 상태줄은 감싸서 유지합니다. `--record-limits off`는 상태줄은 두고 기록만 끕니다. `statusline install\|uninstall`과 같습니다. |
 | `config` | 과금 방식(`subscription` 또는 `api`), 요금제, 월 요금, 표시 통화 |
 | `doctor` | 파서·귀속 진단. 이슈에 그대로 붙여도 안전합니다. |
 | `hook install` | 계획·설계·결정을 말하면 Claude에게 `ROADMAP.md`에 적으라고 알려 줍니다 (UserPromptSubmit 훅, LLM 없이 낱말만 확인) |

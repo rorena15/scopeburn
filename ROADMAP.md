@@ -33,5 +33,8 @@ stage: beta
   - [-] {multi.gemini} 공식 Gemini CLI 지원 ~S @cut(2026-12-20) — 시험할 데이터 없음, 요청이 오면 다시
   - [-] {multi.prices} Codex·Gemini 금액 환산 ~S @cut(2026-12-20) — 구독 사용자에겐 한도 %가 유용, 단가표 유지 부담
 
+## 한도 기록
+- [x] {sl.config} 상태줄 기록을 config --statusline on|off 로 제어, npx 캐시 대신 고정 경로 ~S @decided(2026-12-20) @start(2026-12-20) @done(2026-12-20)
+
 ## 다음에 묶을 것 (리뷰 낮은 심각도, 2026-12-20)
 - [ ] {multi.polish} Claude 기록에도 worktree·aliases 적용, bare 저장소 worktree, Codex 세션 키 충돌, usage --provider JSON 반올림 ~S @decided(2026-12-20)

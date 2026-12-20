@@ -387,7 +387,8 @@ var DEFAULTS = {
   monthlyFeeUsd: null,
   currency: null,
   ratePerUsd: null,
-  statuslineWrapped: null
+  statuslineWrapped: null,
+  recordLimits: true
 };
 var file = () => path5.join(dataDir(), "config.json");
 function loadConfig() {
@@ -1018,7 +1019,7 @@ import { existsSync as existsSync8 } from "node:fs";
 
 // src/statusline.ts
 import { spawn } from "node:child_process";
-import { appendFileSync, existsSync as existsSync6, mkdirSync as mkdirSync3, readFileSync as readFileSync5, renameSync as renameSync3, writeFileSync as writeFileSync3 } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync as existsSync6, mkdirSync as mkdirSync3, readFileSync as readFileSync5, renameSync as renameSync3, writeFileSync as writeFileSync3 } from "node:fs";
 import * as os4 from "node:os";
 import * as path9 from "node:path";
 var samplesFile = () => path9.join(dataDir(), "calibration.jsonl");
@@ -1102,7 +1103,7 @@ async function statuslineMain() {
   } catch {
   }
   try {
-    const s = payload && sampleFromPayload(payload);
+    const s = payload && loadConfig().recordLimits !== false && sampleFromPayload(payload);
     if (s) maybeRecord(s);
   } catch {
   }
@@ -1131,8 +1132,33 @@ function writeJsonPreservingIndent(file3, original, obj) {
 `);
   renameSync3(tmp, file3);
 }
+var stableCli = () => path9.join(dataDir(), "bin", "scopeburn.js");
 function ourCommand() {
-  return `node "${path9.resolve(process.argv[1])}" statusline`;
+  const src = path9.resolve(process.argv[1]);
+  const dst = stableCli();
+  if (src !== dst) {
+    mkdirSync3(path9.dirname(dst), { recursive: true });
+    copyFileSync(src, dst);
+  }
+  return `node "${dst}" statusline`;
+}
+function refreshStableCli() {
+  try {
+    const src = path9.resolve(process.argv[1]);
+    const dst = stableCli();
+    if (src === dst || !existsSync6(dst) || !statuslineInstalled()) return;
+    if (readFileSync5(src).equals(readFileSync5(dst))) return;
+    copyFileSync(src, dst);
+  } catch {
+  }
+}
+function statuslineInstalled() {
+  try {
+    const s = JSON.parse(readFileSync5(settingsPath(), "utf8"));
+    return typeof s.statusLine?.command === "string" && /scopeburn/.test(s.statusLine.command);
+  } catch {
+    return false;
+  }
 }
 function installStatusline() {
   const file3 = settingsPath();
@@ -1718,7 +1744,7 @@ import * as os7 from "node:os";
 import * as path16 from "node:path";
 
 // skill/SKILL.md
-var SKILL_default = '---\nname: scopeburn\ndescription: Solo-dev progress and Claude spend. Use when the user asks how a project is going, what\'s left, what it cost, or how much of the 5-hour/weekly limit is used. Also use whenever work is planned, designed, decided, approved, reprioritized, postponed or dropped (\uC124\uACC4, \uAE30\uD68D, \uACC4\uD68D, \uB85C\uB4DC\uB9F5, \uB9C8\uC77C\uC2A4\uD1A4, \uC6B0\uC120\uC21C\uC704, \uACB0\uC815, \uD558\uAE30\uB85C, \uBBF8\uB8E8\uC790, \uBE7C\uC790, \uC9C4\uD589\uD574, plan, design, roadmap, scope, decide, go ahead) in or for a project that has a ROADMAP.md, so the decision is recorded there; when starting or finishing a roadmap item; and when asked to set up a ROADMAP.md (`/scopeburn init`).\n---\n\n# scopeburn\n\nscopeburn reads Claude Code\'s local usage logs and each project\'s `ROADMAP.md`. From them it shows:\n- scope vs done (burn-up)\n- items that were decided but never started\n- Claude spend per project and per roadmap item\n- the cost of finishing what\'s left\n- subscription 5-hour and weekly window usage\n\nRun it with: `{{CMD}}`\n\n## Commands\n\n| User asks | Run |\n|---|---|\n| status / how are my projects going / `/scopeburn` | `{{CMD}} roadmap`, then `{{CMD}} limits` |\n| one project | `{{CMD}} roadmap <repo path>` (`--items` lists every item\'s spend) |\n| what did I spend | `{{CMD}} usage` (`--by day`, `--by model`, `--days N`, `--since YYYY-MM-DD`) |\n| limits / will I hit the cap | `{{CMD}} limits` |\n| the dashboard | `{{CMD}} report --open`, or `{{CMD}} serve --open` for a live one |\n| record the `/usage` numbers | `{{CMD}} calibrate <5h%> [weekly%]` |\n| set billing | `{{CMD}} config --billing subscription --plan max5 --fee 100` (or `--billing api`; `--currency KRW --rate 1400` for local currency) |\n\nAfter running, give 3 to 5 lines of interpretation, not the raw output. Lead with what needs a decision:\n- `growth` above 1: scope is growing faster than work gets done. Ask whether to cut something.\n- items waiting 14+ days since they were decided\n- a project idle for 7+ days with items in progress\n- a projected cap hit before the window resets\n\nAll money figures are API-equivalent estimates. Say "about".\n\n## When work is planned, designed or decided\n\nThis is the moment the roadmap is most often lost. Treat these as roadmap events:\n- a design or plan you proposed gets approved ("\uC9C4\uD589\uD574", "\uC88B\uC544", "go ahead")\n- the user decides to do something, or changes priorities\n- the user postpones something ("\uB098\uC911\uC5D0", "\uBBF8\uB8E8\uC790") or drops it ("\uBE7C\uC790", "\uC811\uC790")\n- a design doc or plan file is written or changed\n\nWhen one happens in or for a project with a `ROADMAP.md`:\n1. Read the project\'s `ROADMAP.md` (or the ones the `[scopeburn] Roadmaps here` note lists).\n2. Turn the decision into items. One item per thing that will be built, using the user\'s words, with a size and `@decided(today)`. Put sub-steps under a parent item when a design has phases.\n3. Postponed items stay open but move to a later section. Dropped items get `[-]`, `@cut(today)` and the reason.\n4. Write the change into the ROADMAP.md together with the design or code change. Tell the user in one line, e.g. "\uB85C\uB4DC\uB9F5: {studio.dir} \uD569\uC8FC\uC2E4 \uBAA9\uB85D \uD654\uBA74 ~L \uCD94\uAC00, {web.split} \uB098\uC911\uC73C\uB85C \uC774\uB3D9".\n5. If nothing concrete was decided (only discussion), change nothing.\n\nIf the project has no `ROADMAP.md` yet, offer once to create one with `/scopeburn init`; don\'t create it unasked.\n\n## Keeping ROADMAP.md current\n\nWhen the repo you\'re working in has a `ROADMAP.md`, keep it current as part of the work. Do it in the same commit as the work; never in a separate commit.\n\n- **Starting an item**: add `@start(YYYY-MM-DD)`.\n- **Finishing it**: change `- [ ]` to `- [x]` and add `@done(YYYY-MM-DD)`.\n- **The user decides to do something new**: add an item with a new unique `{ID}`, a size (`~S` ~1h\u2013half day, `~M` about a day, `~L` a few days, `~XL` a week or more) and `@decided(YYYY-MM-DD)`.\n- **The user drops something**: `- [-]`, `@cut(YYYY-MM-DD)`, and a short reason after ` \u2014 `.\n- **Blocked on someone else** (a review, an answer): `@paused(YYYY-MM-DD)`. Remove it with a fresh `@start` when work resumes.\n- Never rename or reuse an `{ID}`. History and cost tracking key on it.\n- Put the item\'s `{ID}` in the commit message when a commit is mainly about one item. This makes the cost attribution exact. It\'s optional.\n- Use today\'s date in the user\'s local time zone.\n\nWhen the `[scopeburn] Roadmaps here: \u2026` note appears with a user message, the prompt hook matched planning or decision words. Follow "When work is planned, designed or decided" above.\n\n## `/scopeburn init`: writing a first ROADMAP.md\n\n1. Run `{{CMD}} init <repo>`. It drafts a ROADMAP.md from git history (commits grouped by topic, sized by commit count, dated) and from unchecked to-dos in the docs. It never overwrites an existing file; `--print` previews it.\n2. Improve the draft from what the repo already says. Use the status or plan docs (for example `docs/*`, `TODO*`, `CHANGELOG*`) and `git log --since=90.days --format="%cs %s"`.\n   - Group items by milestone.\n   - Use real dates from git for `@decided`/`@done`. They rebuild the burn-up history, so with good dates the chart starts on day one.\n   - Keep each item one line, in the user\'s language.\n3. Show the user the draft and ask what\'s wrong: sizes, missing items, things already dropped. Don\'t commit until they say so.\n4. Run `{{CMD}} roadmap <repo>` and show the result.\n\n## Notes\n- Nothing leaves the machine. scopeburn makes no network requests.\n- Sessions that ran elsewhere and were copied into this machine\'s logs are counted by default. `--local-only` excludes them.\n- `{{CMD}} skill install` installs this skill and the prompt hook together; `skill uninstall` removes both. The hook alone: `{{CMD}} hook install|uninstall`.\n- The status line hook (`{{CMD}} statusline install`) records `/usage` percentages automatically in terminal Claude Code. IDE extensions may not run status line commands; use `calibrate` there.\n';
+var SKILL_default = '---\nname: scopeburn\ndescription: Solo-dev progress and Claude spend. Use when the user asks how a project is going, what\'s left, what it cost, or how much of the 5-hour/weekly limit is used. Also use whenever work is planned, designed, decided, approved, reprioritized, postponed or dropped (\uC124\uACC4, \uAE30\uD68D, \uACC4\uD68D, \uB85C\uB4DC\uB9F5, \uB9C8\uC77C\uC2A4\uD1A4, \uC6B0\uC120\uC21C\uC704, \uACB0\uC815, \uD558\uAE30\uB85C, \uBBF8\uB8E8\uC790, \uBE7C\uC790, \uC9C4\uD589\uD574, plan, design, roadmap, scope, decide, go ahead) in or for a project that has a ROADMAP.md, so the decision is recorded there; when starting or finishing a roadmap item; and when asked to set up a ROADMAP.md (`/scopeburn init`).\n---\n\n# scopeburn\n\nscopeburn reads Claude Code\'s local usage logs and each project\'s `ROADMAP.md`. From them it shows:\n- scope vs done (burn-up)\n- items that were decided but never started\n- Claude spend per project and per roadmap item\n- the cost of finishing what\'s left\n- subscription 5-hour and weekly window usage\n\nRun it with: `{{CMD}}`\n\n## Commands\n\n| User asks | Run |\n|---|---|\n| status / how are my projects going / `/scopeburn` | `{{CMD}} roadmap`, then `{{CMD}} limits` |\n| one project | `{{CMD}} roadmap <repo path>` (`--items` lists every item\'s spend) |\n| what did I spend | `{{CMD}} usage` (`--by day`, `--by model`, `--days N`, `--since YYYY-MM-DD`) |\n| limits / will I hit the cap | `{{CMD}} limits` |\n| the dashboard | `{{CMD}} report --open`, or `{{CMD}} serve --open` for a live one |\n| record the `/usage` numbers | `{{CMD}} calibrate <5h%> [weekly%]` |\n| set billing | `{{CMD}} config --billing subscription --plan max5 --fee 100` (or `--billing api`; `--currency KRW --rate 1400` for local currency) |\n\nAfter running, give 3 to 5 lines of interpretation, not the raw output. Lead with what needs a decision:\n- `growth` above 1: scope is growing faster than work gets done. Ask whether to cut something.\n- items waiting 14+ days since they were decided\n- a project idle for 7+ days with items in progress\n- a projected cap hit before the window resets\n\nAll money figures are API-equivalent estimates. Say "about".\n\n## When work is planned, designed or decided\n\nThis is the moment the roadmap is most often lost. Treat these as roadmap events:\n- a design or plan you proposed gets approved ("\uC9C4\uD589\uD574", "\uC88B\uC544", "go ahead")\n- the user decides to do something, or changes priorities\n- the user postpones something ("\uB098\uC911\uC5D0", "\uBBF8\uB8E8\uC790") or drops it ("\uBE7C\uC790", "\uC811\uC790")\n- a design doc or plan file is written or changed\n\nWhen one happens in or for a project with a `ROADMAP.md`:\n1. Read the project\'s `ROADMAP.md` (or the ones the `[scopeburn] Roadmaps here` note lists).\n2. Turn the decision into items. One item per thing that will be built, using the user\'s words, with a size and `@decided(today)`. Put sub-steps under a parent item when a design has phases.\n3. Postponed items stay open but move to a later section. Dropped items get `[-]`, `@cut(today)` and the reason.\n4. Write the change into the ROADMAP.md together with the design or code change. Tell the user in one line, e.g. "\uB85C\uB4DC\uB9F5: {studio.dir} \uD569\uC8FC\uC2E4 \uBAA9\uB85D \uD654\uBA74 ~L \uCD94\uAC00, {web.split} \uB098\uC911\uC73C\uB85C \uC774\uB3D9".\n5. If nothing concrete was decided (only discussion), change nothing.\n\nIf the project has no `ROADMAP.md` yet, offer once to create one with `/scopeburn init`; don\'t create it unasked.\n\n## Keeping ROADMAP.md current\n\nWhen the repo you\'re working in has a `ROADMAP.md`, keep it current as part of the work. Do it in the same commit as the work; never in a separate commit.\n\n- **Starting an item**: add `@start(YYYY-MM-DD)`.\n- **Finishing it**: change `- [ ]` to `- [x]` and add `@done(YYYY-MM-DD)`.\n- **The user decides to do something new**: add an item with a new unique `{ID}`, a size (`~S` ~1h\u2013half day, `~M` about a day, `~L` a few days, `~XL` a week or more) and `@decided(YYYY-MM-DD)`.\n- **The user drops something**: `- [-]`, `@cut(YYYY-MM-DD)`, and a short reason after ` \u2014 `.\n- **Blocked on someone else** (a review, an answer): `@paused(YYYY-MM-DD)`. Remove it with a fresh `@start` when work resumes.\n- Never rename or reuse an `{ID}`. History and cost tracking key on it.\n- Put the item\'s `{ID}` in the commit message when a commit is mainly about one item. This makes the cost attribution exact. It\'s optional.\n- Use today\'s date in the user\'s local time zone.\n\nWhen the `[scopeburn] Roadmaps here: \u2026` note appears with a user message, the prompt hook matched planning or decision words. Follow "When work is planned, designed or decided" above.\n\n## `/scopeburn init`: writing a first ROADMAP.md\n\n1. Run `{{CMD}} init <repo>`. It drafts a ROADMAP.md from git history (commits grouped by topic, sized by commit count, dated) and from unchecked to-dos in the docs. It never overwrites an existing file; `--print` previews it.\n2. Improve the draft from what the repo already says. Use the status or plan docs (for example `docs/*`, `TODO*`, `CHANGELOG*`) and `git log --since=90.days --format="%cs %s"`.\n   - Group items by milestone.\n   - Use real dates from git for `@decided`/`@done`. They rebuild the burn-up history, so with good dates the chart starts on day one.\n   - Keep each item one line, in the user\'s language.\n3. Show the user the draft and ask what\'s wrong: sizes, missing items, things already dropped. Don\'t commit until they say so.\n4. Run `{{CMD}} roadmap <repo>` and show the result.\n\n## Notes\n- Nothing leaves the machine. scopeburn makes no network requests.\n- Sessions that ran elsewhere and were copied into this machine\'s logs are counted by default. `--local-only` excludes them.\n- `{{CMD}} skill install` installs this skill and the prompt hook together; `skill uninstall` removes both. The hook alone: `{{CMD}} hook install|uninstall`.\n- The status line (`{{CMD}} config --statusline on`, off to remove) records the 5-hour and weekly % automatically whenever Claude Code shows its status line (Pro/Max). `--record-limits off` keeps the status line but stops recording. If samples never arrive, use `calibrate`.\n';
 
 // src/draft.ts
 import { execFileSync as execFileSync3 } from "node:child_process";
@@ -2088,7 +2114,7 @@ function parseArgs(argv) {
       const provider = val();
       if (!["claude", "codex", "agy", "all"].includes(provider)) throw new Error("--provider must be claude|codex|agy|all");
       a.opts.provider = provider;
-    } else if (["--billing", "--plan", "--fee", "--currency", "--rate"].includes(f)) a.opts[f.slice(2)] = val();
+    } else if (["--billing", "--plan", "--fee", "--currency", "--rate", "--statusline", "--record-limits"].includes(f)) a.opts[f.slice(2)] = val();
     else throw new Error(`unknown option: ${f}`);
   }
   if (!a.since) {
@@ -2378,7 +2404,9 @@ var HELP = `scopeburn: roadmap burn-up meets Claude Code spend (all local, no ne
   init       [repo] [--days 90] [--print] [--blank]  draft a ROADMAP.md from git history and doc to-dos
   calibrate  <5h%> [weekly%]                     record what /usage shows
   config     [--billing subscription|api] [--plan P] [--fee USD] [--currency C --rate R]
-  statusline install|uninstall                   record /usage numbers automatically (terminal Claude Code)
+             [--statusline on|off]  install or remove the status line that records 5h/weekly % (Pro/Max)
+             [--record-limits on|off]  keep the status line but stop or resume recording
+  statusline install|uninstall                   same as config --statusline on|off
   skill      install|uninstall                   install the /scopeburn Claude Code skill
   hook       install|uninstall                   remind Claude to update ROADMAP.md when you plan, design or decide
   doctor                                         parser and attribution diagnostics`;
@@ -2391,6 +2419,7 @@ async function main() {
   }
   const args = parseArgs(process.argv.slice(2));
   if (args.cmd !== "statusline" && args.cmd !== "hook" && args.cmd !== "help") recordRun(args.cmd);
+  if (args.cmd !== "statusline") refreshStableCli();
   if (args.cmd === "hook") {
     const sub = args.positional[0];
     if (sub === "prompt") return promptHookMain();
@@ -2423,8 +2452,18 @@ async function main() {
     if (o.fee) cfg.monthlyFeeUsd = Number(o.fee);
     if (o.currency) cfg.currency = o.currency;
     if (o.rate) cfg.ratePerUsd = Number(o.rate);
-    if (Object.keys(o).length) saveConfig(cfg);
-    return console.log(JSON.stringify(cfg, null, 2));
+    const onOff = (flag, v) => {
+      if (v !== "on" && v !== "off") throw new Error(`--${flag} must be on or off`);
+      return v === "on";
+    };
+    if (o["record-limits"]) cfg.recordLimits = onOff("record-limits", o["record-limits"]);
+    const sl = o.statusline;
+    if (sl) onOff("statusline", sl);
+    const rest = Object.keys(o).filter((k) => k !== "statusline");
+    if (rest.length) saveConfig(cfg);
+    if (sl === "on") console.error(`scopeburn status line ${installStatusline()}`);
+    if (sl === "off") console.error(uninstallStatusline());
+    return console.log(JSON.stringify({ ...loadConfig(), statusline: statuslineInstalled() ? "on" : "off" }, null, 2));
   }
   if (args.cmd === "calibrate") {
     const [five, week] = args.positional.map(Number);

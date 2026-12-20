@@ -15,7 +15,7 @@ import { installPromptHook, promptHookMain, uninstallPromptHook } from './hook.t
 import { burnup, ROADMAP_FILE } from './history.ts';
 import { costOf, loadPrices, normalizeModel, type PriceTable } from './prices.ts';
 import { repoRootOfPath } from './repo.ts';
-import { appendSample, installStatusline, readSamples, statuslineMain, uninstallStatusline } from './statusline.ts';
+import { appendSample, installStatusline, readSamples, refreshStableCli, statuslineInstalled, statuslineMain, uninstallStatusline } from './statusline.ts';
 import { recordCommand } from './sources/record.ts';
 import { loadOther, otherItemCosts } from './sources/other.ts';
 import { otherTokens, type OtherRecord, type LimitSample } from './sources/codex.ts';
@@ -70,7 +70,7 @@ function parseArgs(argv: string[]): Args {
       if (!['claude', 'codex', 'agy', 'all'].includes(provider)) throw new Error('--provider must be claude|codex|agy|all');
       a.opts.provider = provider;
     }
-    else if (['--billing', '--plan', '--fee', '--currency', '--rate'].includes(f)) a.opts[f.slice(2)] = val();
+    else if (['--billing', '--plan', '--fee', '--currency', '--rate', '--statusline', '--record-limits'].includes(f)) a.opts[f.slice(2)] = val();
     else throw new Error(`unknown option: ${f}`);
   }
   if (!a.since) {
@@ -391,7 +391,9 @@ const HELP = `scopeburn: roadmap burn-up meets Claude Code spend (all local, no 
   init       [repo] [--days 90] [--print] [--blank]  draft a ROADMAP.md from git history and doc to-dos
   calibrate  <5h%> [weekly%]                     record what /usage shows
   config     [--billing subscription|api] [--plan P] [--fee USD] [--currency C --rate R]
-  statusline install|uninstall                   record /usage numbers automatically (terminal Claude Code)
+             [--statusline on|off]  install or remove the status line that records 5h/weekly % (Pro/Max)
+             [--record-limits on|off]  keep the status line but stop or resume recording
+  statusline install|uninstall                   same as config --statusline on|off
   skill      install|uninstall                   install the /scopeburn Claude Code skill
   hook       install|uninstall                   remind Claude to update ROADMAP.md when you plan, design or decide
   doctor                                         parser and attribution diagnostics`;
@@ -406,6 +408,8 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   // The status line and the prompt hook fire on their own; they aren't someone choosing to use scopeburn.
   if (args.cmd !== 'statusline' && args.cmd !== 'hook' && args.cmd !== 'help') recordRun(args.cmd);
+  // Keep the status line's stable copy on the version that just ran (npx @latest, plugin or a local build).
+  if (args.cmd !== 'statusline') refreshStableCli();
   if (args.cmd === 'hook') {
     const sub = args.positional[0];
     if (sub === 'prompt') return promptHookMain();
@@ -441,8 +445,19 @@ async function main() {
     if (o.fee) cfg.monthlyFeeUsd = Number(o.fee);
     if (o.currency) cfg.currency = o.currency;
     if (o.rate) cfg.ratePerUsd = Number(o.rate);
-    if (Object.keys(o).length) saveConfig(cfg);
-    return console.log(JSON.stringify(cfg, null, 2));
+    const onOff = (flag: string, v: string) => {
+      if (v !== 'on' && v !== 'off') throw new Error(`--${flag} must be on or off`);
+      return v === 'on';
+    };
+    if (o['record-limits']) cfg.recordLimits = onOff('record-limits', o['record-limits']);
+    const sl = o.statusline;
+    if (sl) onOff('statusline', sl);
+    const rest = Object.keys(o).filter((k) => k !== 'statusline');
+    if (rest.length) saveConfig(cfg);
+    // install/uninstall edit Claude Code's settings.json and keep their own fields in config.json
+    if (sl === 'on') console.error(`scopeburn status line ${installStatusline()}`);
+    if (sl === 'off') console.error(uninstallStatusline());
+    return console.log(JSON.stringify({ ...loadConfig(), statusline: statuslineInstalled() ? 'on' : 'off' }, null, 2));
   }
 
   if (args.cmd === 'calibrate') {

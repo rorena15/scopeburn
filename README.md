@@ -77,7 +77,7 @@ stage: beta
 | `report` / `serve` | Interactive dashboard as a single HTML file, or live on `127.0.0.1` |
 | `init` | `ROADMAP.md` template |
 | `calibrate <5h%> [week%]` | Record what `/usage` shows, to estimate your plan's cap |
-| `statusline install` | Record `/usage` numbers automatically (terminal Claude Code, Pro/Max). Wraps any status line you already have. |
+| `config --statusline on\|off` | Record the 5-hour and weekly % automatically from Claude Code's status line (Pro/Max). Wraps any status line you already have; `--record-limits off` keeps it but stops recording. Same as `statusline install\|uninstall`. |
 | `config` | Billing (`subscription` or `api`), plan, monthly fee, display currency |
 | `doctor` | Parser and attribution diagnostics, safe to paste into an issue |
 | `hook install` | When you plan, design or decide something, Claude is reminded to record it in `ROADMAP.md` (a UserPromptSubmit hook; no LLM, just a keyword check) |

@@ -3,7 +3,7 @@
 // We record those as calibration samples, then print either the wrapped command's output or a short line.
 // This runs on every status line refresh, so it must stay cheap: no log parsing here.
 import { spawn } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { dataDir } from './cache.ts';
@@ -111,7 +111,7 @@ export async function statuslineMain() {
     payload = JSON.parse(raw);
   } catch {}
   try {
-    const s = payload && sampleFromPayload(payload);
+    const s = payload && loadConfig().recordLimits !== false && sampleFromPayload(payload);
     if (s) maybeRecord(s);
   } catch {} // the status line must never break because of us
 
@@ -145,8 +145,36 @@ export function writeJsonPreservingIndent(file: string, original: string, obj: u
   renameSync(tmp, file);
 }
 
+/** Stable copy of the CLI for the status line: `npx` runs from a cache that can be cleared, which would break the status line. */
+export const stableCli = () => path.join(dataDir(), 'bin', 'scopeburn.js');
+
 export function ourCommand(): string {
-  return `node "${path.resolve(process.argv[1])}" statusline`;
+  const src = path.resolve(process.argv[1]);
+  const dst = stableCli();
+  if (src !== dst) {
+    mkdirSync(path.dirname(dst), { recursive: true });
+    copyFileSync(src, dst);
+  }
+  return `node "${dst}" statusline`;
+}
+
+export function refreshStableCli() {
+  try {
+    const src = path.resolve(process.argv[1]);
+    const dst = stableCli();
+    if (src === dst || !existsSync(dst) || !statuslineInstalled()) return;
+    if (readFileSync(src).equals(readFileSync(dst))) return;
+    copyFileSync(src, dst);
+  } catch {} // never fail a command because of this
+}
+
+export function statuslineInstalled(): boolean {
+  try {
+    const s = JSON.parse(readFileSync(settingsPath(), 'utf8'));
+    return typeof s.statusLine?.command === 'string' && /scopeburn/.test(s.statusLine.command);
+  } catch {
+    return false;
+  }
 }
 
 export function installStatusline(): string {
