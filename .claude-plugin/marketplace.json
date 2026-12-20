@@ -1,0 +1,18 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "scopeburn",
+  "description": "Roadmap burn-up meets Claude Code spend",
+  "owner": {
+    "name": "rorena15"
+  },
+  "plugins": [
+    {
+      "name": "scopeburn",
+      "description": "Roadmap burn-up meets Claude Code token cost: see scope creep, per-item cost, and how much it will take to finish.",
+      "version": "0.1.0",
+      "source": "./plugin",
+      "category": "productivity",
+      "homepage": "https://github.com/rorena15/scopeburn"
+    }
+  ]
+}

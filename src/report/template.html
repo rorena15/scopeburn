@@ -849,7 +849,7 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
         el("div", { class: "legend" }, el("span", {}, el("i", { class: "key", style: "background:var(--muted)" }), " ", t("scope")), el("span", {}, el("i", { class: "key", style: "background:var(--s1)" }), " ", t("done")), el("span", {}, el("i", { class: "key", style: "background:var(--s2)" }), " ", t("remaining"))),
         el("div", { class: "chart", id: "burnChart" }),
         mixBar(p),
-        el("p", { class: "note" }, `14${t("days")} · ↑ ${p.scopeAdded14d} ${t("scope")} / ↓ ${p.done14d} ${t("done")}`)
+        el("p", { class: "note" }, `14${t("days")} · ${t("scope")} ${p.scopeAdded14d < 0 ? "−" : "+"}${Math.abs(p.scopeAdded14d)} / ${t("done")} +${p.done14d}`)
       ),
       simulator(p),
       itemsTable(p)
@@ -1279,7 +1279,7 @@ main {margin:0 0 0 232px;max-width:none;height:100dvh;overflow:auto;padding:0;mi
       st.projectSort = k;
       update();
     } }, t(label)))))), el("tbody", {}, ...projects.map((p) => {
-      const tr = el("tr", {}, el("td", {}, el("i", { class: "dot", style: `background:${p.growthRatio > 1 ? "var(--serious)" : "var(--good)"}` }), el("button", { class: "btn", onclick: () => selectProject(p.name) }, p.name), el("span", { class: "chip" }, p.stage || "—")), el("td", { class: "mini" }, sparkline(p.burnup)), el("td", { class: "num" }, `${p.done} / ${p.scope} ${t("pts")}`), el("td", { class: p.growthRatio > 1 ? "warn" : "" }, `↑ ${p.scopeAdded14d} / ↓ ${p.done14d}`), el("td", { class: "num" }, value(p, "waiting")), el("td", { class: "num" }, p.usdPerPoint == null ? "—" : fmtUsd(value(p, "estimate"))), el("td", {}, p.lastActive ? fmtTime(p.lastActive) : "—"));
+      const tr = el("tr", {}, el("td", {}, el("i", { class: "dot", style: `background:${p.growthRatio > 1 ? "var(--serious)" : "var(--good)"}` }), el("button", { class: "btn", onclick: () => selectProject(p.name) }, p.name), el("span", { class: "chip" }, p.stage || "—")), el("td", { class: "mini" }, sparkline(p.burnup)), el("td", { class: "num" }, `${p.done} / ${p.scope} ${t("pts")}`), el("td", { class: p.growthRatio > 1 ? "warn" : "" }, `${p.scopeAdded14d < 0 ? "−" : "+"}${Math.abs(p.scopeAdded14d)} / ✓ ${p.done14d}`), el("td", { class: "num" }, value(p, "waiting")), el("td", { class: "num" }, p.usdPerPoint == null ? "—" : fmtUsd(value(p, "estimate"))), el("td", {}, p.lastActive ? fmtTime(p.lastActive) : "—"));
       [...tr.children].forEach((td, i) => td.dataset.label = t(cols[i][1]));
       return tr;
     }))))]);

@@ -16,6 +16,31 @@ writeFileSync(
 );
 writeFileSync(
   'plugin/.claude-plugin/plugin.json',
-  `${JSON.stringify({ name: 'scopeburn', version: pkg.version, description: pkg.description, license: pkg.license }, null, 2)}\n`,
+  `${JSON.stringify({ name: 'scopeburn', version: pkg.version, description: pkg.description, author: { name: pkg.author }, homepage: 'https://github.com/rorena15/scopeburn', license: pkg.license }, null, 2)}\n`,
 );
-console.log('plugin/ rendered');
+// Marketplace at the repo root, so `/plugin marketplace add rorena15/scopeburn` finds the plugin.
+mkdirSync('.claude-plugin', { recursive: true });
+writeFileSync(
+  '.claude-plugin/marketplace.json',
+  `${JSON.stringify(
+    {
+      $schema: 'https://anthropic.com/claude-code/marketplace.schema.json',
+      name: 'scopeburn',
+      description: 'Roadmap burn-up meets Claude Code spend',
+      owner: { name: pkg.author },
+      plugins: [
+        {
+          name: 'scopeburn',
+          description: pkg.description,
+          version: pkg.version,
+          source: './plugin',
+          category: 'productivity',
+          homepage: 'https://github.com/rorena15/scopeburn',
+        },
+      ],
+    },
+    null,
+    2,
+  )}\n`,
+);
+console.log('plugin/ and .claude-plugin/marketplace.json rendered');
